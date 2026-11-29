@@ -19,6 +19,14 @@ import { SITE } from "@/config/site";
 const BRAND = "#3874F7";
 const HEAD_CLS = "text-[24px] font-semibold text-[#1f2937]";
 
+/** 单行/多行截断：inline style 优先级最高，避免 antd CSS reset 的 `h3{display:flow-root}` 覆盖 tailwind line-clamp */
+const CLAMP = (n: number): React.CSSProperties => ({
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: n,
+  overflow: "hidden"
+});
+
 /** 去掉标题开头的 emoji 前缀 */
 const stripEmojiPrefix = (s: string) =>
   s.replace(/^[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\s]+/u, "");
@@ -99,7 +107,7 @@ function RankItem({
           <div className="flex-shrink-0 text-gray-600">
             <span className="mr-2 whitespace-nowrap font-bold text-red-400">{rank}</span>
           </div>
-          <div className="line-clamp-1 min-w-0 flex-1 text-black">
+          <div className="line-clamp-1 min-w-0 flex-1 text-black" style={CLAMP(1)}>
             <span className="text-[14px] text-[#374151] transition-colors hover:text-[#3874F7]">{title}</span>
           </div>
         </div>
@@ -178,7 +186,7 @@ function FeaturedSection() {
               >
                 <span aria-hidden="true">{FEATURED_ICONS[i % FEATURED_ICONS.length]}</span>
               </div>
-              <h3 className="line-clamp-1 overflow-hidden text-ellipsis p-3 text-md font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]">
+              <h3 className="line-clamp-1 overflow-hidden text-ellipsis p-3 text-md font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]" style={CLAMP(1)}>
                 {f.title}
               </h3>
             </article>
@@ -211,8 +219,8 @@ function CommunitySection({ posts }: { posts: AiPost[] }) {
                   <span className="text-slate-300">·</span>
                   <span>{String(p.createTime || "").slice(5, 16)}</span>
                 </div>
-                <h3 className="mt-1 line-clamp-1 text-[16px] font-semibold text-[#1f2937]">{p.title}</h3>
-                <p className="mt-1 line-clamp-2 text-[14px] leading-[1.6] text-[#6b7280]">{p.content}</p>
+                <h3 className="mt-1 line-clamp-1 text-[16px] font-semibold text-[#1f2937]" style={CLAMP(1)}>{p.title}</h3>
+                <p className="mt-1 line-clamp-2 text-[14px] leading-[1.6] text-[#6b7280]" style={CLAMP(2)}>{p.content}</p>
               </div>
             </Link>
           </article>
@@ -265,11 +273,11 @@ function LearnSection() {
         {coverBlock}
         <div className="min-w-0 flex-1">
           {semantic ? (
-            <h3 className="line-clamp-1 text-lg font-semibold text-slate-900">{a.title}</h3>
+            <h3 className="line-clamp-1 text-lg font-semibold text-slate-900" style={CLAMP(1)}>{a.title}</h3>
           ) : (
-            <div className="line-clamp-1 text-lg font-semibold text-slate-900">{a.title}</div>
+            <div className="line-clamp-1 text-lg font-semibold text-slate-900" style={CLAMP(1)}>{a.title}</div>
           )}
-          <p className="mt-1 line-clamp-2 text-sm text-slate-600 md:line-clamp-3">{a.description}</p>
+          <p className="mt-1 line-clamp-2 text-sm text-slate-600 md:line-clamp-3" style={CLAMP(3)}>{a.description}</p>
         </div>
       </>
     );
@@ -379,9 +387,9 @@ function PromptSection({ prompts }: { prompts: HomePrompt[] }) {
         </div>
         <div className="p-3">
           {semantic ? (
-            <h3 className="line-clamp-1 text-sm font-semibold text-gray-900">{stripEmojiPrefix(p.title)}</h3>
+            <h3 className="line-clamp-1 text-sm font-semibold text-gray-900" style={CLAMP(1)}>{stripEmojiPrefix(p.title)}</h3>
           ) : (
-            <div className="line-clamp-1 text-sm font-semibold text-gray-900">{stripEmojiPrefix(p.title)}</div>
+            <div className="line-clamp-1 text-sm font-semibold text-gray-900" style={CLAMP(1)}>{stripEmojiPrefix(p.title)}</div>
           )}
           <div className="mt-2 flex flex-wrap gap-1">
             {p.tags.map((t) => (
@@ -456,7 +464,7 @@ function RecommendSection({ recommends }: { recommends: FeaturedItem[] }) {
               <span className="shrink-0 text-[18px] font-bold" style={{ color: RECOMMEND_COLORS[i % RECOMMEND_COLORS.length] }}>
                 #{i + 1}
               </span>
-              <span className="line-clamp-2 text-[15px] leading-relaxed text-[#1f2937] transition-colors group-hover:text-[#3874F7]">
+              <span className="line-clamp-2 text-[15px] leading-relaxed text-[#1f2937] transition-colors group-hover:text-[#3874F7]" style={CLAMP(2)}>
                 {r.title}
               </span>
             </div>
@@ -486,11 +494,11 @@ function ToolSection({ tools, toolTabs }: { tools: AiTool[]; toolTabs: { key: nu
         )}
         <div className="flex min-w-0 flex-col">
           {semantic ? (
-            <h5 className="line-clamp-1 break-all text-sm font-medium">{tool.name}</h5>
+            <h5 className="line-clamp-1 break-all text-sm font-medium" style={CLAMP(1)}>{tool.name}</h5>
           ) : (
-            <div className="line-clamp-1 break-all text-sm font-medium">{tool.name}</div>
+            <div className="line-clamp-1 break-all text-sm font-medium" style={CLAMP(1)}>{tool.name}</div>
           )}
-          <sub className="line-clamp-1 break-all text-xs text-gray-400">{tool.description || ""}</sub>
+          <sub className="line-clamp-1 break-all text-xs text-gray-400" style={CLAMP(1)}>{tool.description || ""}</sub>
         </div>
       </>
     );
