@@ -143,10 +143,15 @@ export async function GET() {
     ["/tool", "daily", 0.9],
     ["/essay", "daily", 0.8],
     ["/painting", "weekly", 0.7],
+    ["/painting/promptGenerator", "weekly", 0.7],
+    ["/prompt", "weekly", 0.7],
     ["/news", "daily", 0.7],
     ["/mcp", "weekly", 0.7],
+    ["/dsh-plugin", "weekly", 0.7],
     ["/skills", "weekly", 0.7],
     ["/resource/learn", "weekly", 0.7],
+    ["/resource/course", "weekly", 0.7],
+    ["/resource/encyclopedia", "weekly", 0.7],
     ["/library", "weekly", 0.8]
   ];
 
