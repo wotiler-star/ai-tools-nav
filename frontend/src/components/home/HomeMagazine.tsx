@@ -222,7 +222,7 @@ function CommunitySection({ posts }: { posts: AiPost[] }) {
   );
 }
 
-/** 学习教程 / 项目课程 / 知识百科：24px 文字 tab + 主列 76% 横卡 + 右栏小助手/社媒 */
+/** 学习教程 / 项目课程 / 知识百科：24px 文字 tab + 主列横卡（小助手在页面右侧栏） */
 function LearnSection() {
   const tabs = [
     { key: "tutorial", label: "AI 学习教程" },
@@ -306,8 +306,7 @@ function LearnSection() {
           </div>
         ))}
       </div>
-      <div className="flex flex-col gap-6 md:flex-row">
-        <div className="w-full md:w-[76%]">
+      <div className="w-full">
           <div className="tab-panels">
             {tabs.map((t) => (
               <div key={t.key} data-panel={t.key} className={t.key === "tutorial" ? "" : "hidden"}>
@@ -322,33 +321,34 @@ function LearnSection() {
               加载更多
             </button>
           </div>
-        </div>
-        {/* 右栏：小助手 + 社媒挂件 */}
-        <aside className="w-full md:w-[24%]">
-          <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
-            <div
-              className="mx-auto flex h-32 w-32 items-center justify-center rounded-xl text-5xl"
-              style={{ background: "var(--qr-bg)" }}
-            >
-              📱
-            </div>
-            <h3 className="mt-3 text-sm font-semibold text-gray-900">扫码添加小助手</h3>
-            <div className="mt-1 text-xs leading-relaxed text-gray-400">
-              免费领AI大模型应用学习路线，保姆级写简历指南
-            </div>
-            <div className="mt-4 border-t border-gray-100 pt-4 text-xs text-gray-500">
-              更多干货和福利，可从以下平台获取！
-            </div>
-            <div className="mt-2 flex flex-col items-center gap-1 text-sm text-[#374151]">
-              <span className="cursor-pointer hover:text-[#3874F7]">公众号</span>
-              <span className="cursor-pointer hover:text-[#3874F7]">官方抖音</span>
-              <span className="cursor-pointer hover:text-[#3874F7]">知乎主页</span>
-              <span className="cursor-pointer hover:text-[#3874F7]">B站主页</span>
-            </div>
-          </div>
-        </aside>
       </div>
     </section>
+  );
+}
+/** 小助手 + 社媒挂件（页面右侧栏） */
+function AssistantSection() {
+  return (
+    <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
+      <div
+        className="mx-auto flex h-32 w-32 items-center justify-center rounded-xl text-5xl"
+        style={{ background: "var(--qr-bg)" }}
+      >
+        📱
+      </div>
+      <h3 className="mt-3 text-sm font-semibold text-gray-900">扫码添加小助手</h3>
+      <div className="mt-1 text-xs leading-relaxed text-gray-400">
+        免费领AI大模型应用学习路线，保姆级写简历指南
+      </div>
+      <div className="mt-4 border-t border-gray-100 pt-4 text-xs text-gray-500">
+        更多干货和福利，可从以下平台获取！
+      </div>
+      <div className="mt-2 flex flex-col items-center gap-1 text-sm text-[#374151]">
+        <span className="cursor-pointer hover:text-[#3874F7]">公众号</span>
+        <span className="cursor-pointer hover:text-[#3874F7]">官方抖音</span>
+        <span className="cursor-pointer hover:text-[#3874F7]">知乎主页</span>
+        <span className="cursor-pointer hover:text-[#3874F7]">B站主页</span>
+      </div>
+    </div>
   );
 }
 
@@ -680,29 +680,26 @@ export default async function HomeMagazine() {
       </section>
 
       <div className="container-1200 mt-8 space-y-12">
-        {/* 1. 🌟 AI 资讯（独立白卡，紧跟 Hero） */}
-        <NewsSection news={ORIGINAL_NEWS} />
-
-        {/* 2. 精选推荐（5 张 16:9 内容大卡，唯一 h2） */}
+        {/* 1. 精选推荐（全宽置顶，5 张 16:9 内容大卡，唯一 h2） */}
         <FeaturedSection />
 
-        {/* 3. AI 交流社区（3 条长摘要紧凑条目） */}
-        <CommunitySection posts={posts} />
-
-        {/* 4. 学习教程/项目课程/知识百科（主列 76% + 小助手/社媒右栏） */}
-        <LearnSection />
-
-        {/* 5. AI 提示词（绘图/文字两面板） */}
-        <PromptSection prompts={homePrompts} />
-
-        {/* 6. 推荐内容（6 条彩色编号） */}
-        <RecommendSection recommends={RECOMMENDS} />
-
-        {/* 7. AI 工具大全（紧凑卡，全部面板直出、默认面板可见） */}
-        <ToolSection tools={tools} toolTabs={toolTabs} />
-
-        {/* 8. 🔥 热门文章（沉底独立白卡） */}
-        <HotArticlesSection articles={hotArticles} />
+        {/* 2. 双栏贯穿：主列 3/4（工具→社区→提示词→学习教程）+ 右侧栏 1/4（资讯→热门文章→推荐内容→小助手）
+            2026-11-29 几何实测：目标站 SSR 中资讯在 Suspense hidden 块，DOM 顺序不等于视觉顺序，
+            真实布局为精选推荐全宽 + 双栏，以 getBoundingClientRect 坐标为准。 */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-12">
+            <ToolSection tools={tools} toolTabs={toolTabs} />
+            <CommunitySection posts={posts} />
+            <PromptSection prompts={homePrompts} />
+            <LearnSection />
+          </div>
+          <aside className="min-w-0 space-y-6">
+            <NewsSection news={ORIGINAL_NEWS} />
+            <HotArticlesSection articles={hotArticles} />
+            <RecommendSection recommends={RECOMMENDS} />
+            <AssistantSection />
+          </aside>
+        </div>
       </div>
 
       {/* 唯一的客户端水合组件：接管所有 [data-tabs] 的切换行为 */}
