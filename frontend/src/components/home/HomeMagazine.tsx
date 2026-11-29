@@ -1,45 +1,29 @@
 import Link from "next/link";
-import RecentTools from "@/components/RecentTools";
 import TabController from "./TabController";
-import ToolCard from "@/components/ToolCard";
-import SafeCover from "@/components/SafeCover";
-import { TOOL_REAL_IDS } from "@/lib/toolRealIds";
 import {
-  AI_NEWS as MOCK_NEWS,
   AI_POSTS as MOCK_POSTS,
   AI_TOOLS as MOCK_TOOLS,
   ARTICLES as MOCK_ARTICLES,
-  HOT_ARTICLES as MOCK_HOT_ARTICLES,
   HOME_PROMPTS as MOCK_PROMPTS,
   PROMPT_COVERS,
-  HOT_SEARCHES,
   RECOMMENDS,
-  TOOL_TABS as MOCK_TOOL_TABS
+  HOT_SEARCHES,
+  TOOL_TABS as MOCK_TOOL_TABS,
+  HOME_ORIGINAL_TUTORIALS
 } from "@/lib/mockData";
+import { ORIGINAL_NEWS } from "@/lib/originalNews";
 import { PAINTING_GALLERY } from "@/lib/paintingGallery";
-import type {
-  NewsItem,
-  AiPost,
-  AiTool,
-  AiPrompt,
-  Category,
-  HomePrompt,
-  FeaturedItem,
-  Article
-} from "@/types";
+import type { NewsItem, AiPost, AiTool, AiPrompt, Category, HomePrompt, FeaturedItem } from "@/types";
 import { SITE } from "@/config/site";
 
 const BRAND = "#3874F7";
-const BANNER_ICONS = ["💡", "🚀", "🎨", "🔥", "🛠️"];
+const HEAD_CLS = "text-[24px] font-semibold text-[#1f2937]";
 
-/** 去掉标题开头的 emoji 前缀（数据源标题形如「🎨国风插画提示词」，卡片上不再重复展示图标） */
+/** 去掉标题开头的 emoji 前缀 */
 const stripEmojiPrefix = (s: string) =>
   s.replace(/^[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\s]+/u, "");
 
 // ===== 服务端直连后端 =====
-// 本组件是 Server Component，运行在 Node 环境，无法使用浏览器侧的相对 /api，
-// 必须走容器内网地址。docker-compose 中后端服务名为 backend（端口 8123），
-// 与前端同在 ainav-net 网络，已实测可达。可用 INTERNAL_API_BASE 覆盖。
 const SERVER_API = process.env.INTERNAL_API_BASE || "http://backend:8123";
 
 interface PageResult<T> {
@@ -50,14 +34,7 @@ interface PageResult<T> {
   pages?: number;
 }
 
-/**
- * 服务端取数：统一拼装后端地址、带 8s 超时与异常兜底。
- * 任一接口异常都返回 null，由调用处回退到 mock，绝不因接口抖动导致整页崩溃。
- */
-async function serverFetch<T = any>(
-  path: string,
-  params?: Record<string, any>
-): Promise<T | null> {
+async function serverFetch<T = any>(path: string, params?: Record<string, any>): Promise<T | null> {
   try {
     const url = new URL(`${SERVER_API}/api${path}`);
     if (params) {
@@ -82,30 +59,20 @@ async function serverFetch<T = any>(
   }
 }
 
-/** 区块标题 + 更多（服务端组件，内联 SVG 箭头避免引入 antd 图标） */
-function SectionHead({
-  icon,
-  title,
-  moreHref
-}: {
-  icon?: string;
-  title: string;
-  moreHref?: string;
-}) {
+/** 板块标题行（24px 标题 + 右侧「更多」带箭头；对齐目标站：仅精选推荐用 h2，其余 div） */
+function SectionBar({ title, h2, moreHref, moreLabel }: { title: string; h2?: boolean; moreHref?: string; moreLabel?: string }) {
   return (
-    <div className="mb-4 flex items-center justify-between">
-      <h2 className="m-0 flex items-center gap-2 text-xl font-bold text-gray-900">
-        {icon && <span>{icon}</span>}
-        <span>{title}</span>
-      </h2>
+    <div className="mb-5 flex items-center justify-between">
+      {h2 ? (
+        <h2 className={HEAD_CLS}>{title}</h2>
+      ) : (
+        <div className={HEAD_CLS}>{title}</div>
+      )}
       {moreHref && (
-        <Link
-          href={moreHref}
-          className="flex items-center gap-1 text-sm text-gray-500 hover:text-[#3874F7]"
-        >
-          查看更多
-          <svg width="11" height="11" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden>
-            <path d="M765.7 486.8L314.9 134.7A7.97 7.97 0 0 0 302 141v77.3c0 4.9 2.3 9.6 6.1 12.6l360 281.1-360 281.1c-3.9 3-6.1 7.7-6.1 12.6V883c0 6.7 7.7 10.4 12.9 6.3l450.8-352.1a31.96 31.96 0 0 0 0-50.4z" />
+        <Link href={moreHref} className="flex items-center text-sm text-gray-500 hover:text-[#3874F7]">
+          {moreLabel ?? "更多"}
+          <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 512 512" className="ml-1 h-4 w-4" aria-hidden>
+            <path d="M294.1 256L167 129c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.3 34 0L345 239c9.1 9.1 9.3 23.7.7 33.1L201.1 417c-4.7 4.7-10.9 7-17 7s-12.3-2.3-17-7c-9.4-9.4-9.4-24.6 0-33.9l127-127.1z" />
           </svg>
         </Link>
       )}
@@ -113,342 +80,239 @@ function SectionHead({
   );
 }
 
-/** AI 工具大全：全部分类面板服务端直出，默认分类可见，Tab 切换由 TabController 接管 */
-function ToolSection({
-  tools,
-  toolTabs
+/** 排行榜条目（🌟 AI 资讯 / 🔥 热门文章 共用：红色序号 + 单行标题 + 可选右侧阅读数） */
+function RankItem({
+  rank,
+  title,
+  href,
+  meta
 }: {
-  tools: AiTool[];
-  toolTabs: { key: number; label: string }[];
+  rank: number;
+  title: string;
+  href: string;
+  meta?: string;
 }) {
   return (
-    <section data-tabs="tool">
-      <SectionHead title="AI 工具大全" moreHref="/tool" />
-      <div className="tab-bar mb-4 flex flex-wrap gap-2">
-        {toolTabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            data-tab={t.key}
-            data-active={t.key === toolTabs[0].key}
-            className="tab-pill rounded-full px-4 py-1.5 text-sm"
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div className="tab-panels">
-        {toolTabs.map((t) => (
-          <div
-            key={t.key}
-            data-panel={t.key}
-            className={t.key === toolTabs[0].key ? "" : "hidden"}
-          >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {tools
-                .filter((x) => x.categoryId === t.key)
-                .slice(0, 9)
-                .map((tool) => (
-                  <article key={tool.id}>
-                    <ToolCard tool={tool} />
-                  </article>
-                ))}
-            </div>
+    <Link href={href} className="block">
+      <div className="flex cursor-pointer items-start justify-between p-2 transition-colors duration-200 hover:bg-gray-50">
+        <div className="flex min-w-0 flex-1 items-start space-x-2">
+          <div className="flex-shrink-0 text-gray-600">
+            <span className="mr-2 whitespace-nowrap font-bold text-red-400">{rank}</span>
           </div>
-        ))}
+          <div className="line-clamp-1 min-w-0 flex-1 text-black">
+            <span className="text-[14px] text-[#374151] transition-colors hover:text-[#3874F7]">{title}</span>
+          </div>
+        </div>
+        {meta && <div className="ml-3 flex-shrink-0 text-xs tabular-nums text-gray-400">{meta}</div>}
       </div>
-      <div className="mt-6 text-center">
-        <Link href="/tool" className="brand-btn">
-          查看更多工具
-        </Link>
+    </Link>
+  );
+}
+
+/** 排行榜白卡（ant-card 形态：头部标题 + 更多，body 列表） */
+function RankCard({
+  title,
+  moreHref,
+  children
+}: {
+  title: string;
+  moreHref?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-xl border-none bg-white shadow-sm">
+      <div className="flex items-center justify-between px-4 py-3">
+        <div className="text-lg font-semibold text-[#1f2937]">{title}</div>
+        {moreHref && (
+          <Link href={moreHref} className="text-[14px] text-[#6b7280] hover:text-[#3874F7]">
+            更多
+          </Link>
+        )}
       </div>
+      <div className="px-2 pb-2">{children}</div>
     </section>
   );
 }
 
-/** 🌟 AI 资讯（首页右侧栏，收敛条数避免侧栏过长） */
+/** 🌟 AI 资讯（独立全宽白卡，紧跟 Hero，10 条原创新闻） */
 function NewsSection({ news }: { news: NewsItem[] }) {
   return (
-    <section>
-      <SectionHead icon="🌟" title="AI 资讯" moreHref="/news" />
-      <div className="rounded-2xl bg-white p-2 shadow-sm">
-        <div className="m-0 list-none p-0">
-          {news.slice(0, 10).map((n) => {
-            const top = n.rank <= 3;
-            return (
-              <article
-                key={n.id}
-                className="group flex transform-gpu cursor-pointer items-center gap-3 rounded-lg border-b border-gray-50 px-3 py-3 transition-all duration-200 last:border-0 hover:bg-[var(--list-row-hover)] hover:pl-4 hover:shadow-sm"
-              >
-                <Link
-                  href={`/news/${n.id}`}
-                  className="flex w-full items-center gap-3"
-                >
-                  <span
-                    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-xs font-bold transition-all duration-200 group-hover:scale-110 group-hover:shadow ${
-                      top ? "bg-[#ff4d4f] text-white" : "bg-gray-100 text-gray-500"
-                    }`}
-                  >
-                    {n.rank}
-                  </span>
-                  <span className="flex-1 truncate text-sm text-gray-700 transition-all duration-200 group-hover:translate-x-0.5 group-hover:font-medium hover-brand-title">
-                    {n.title}
-                  </span>
-                  {n.hot && <span>🔥</span>}
-                </Link>
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** 🔥 热门文章（首页右侧栏） */
-function HotArticlesSection({
-  articles
-}: {
-  articles: { id: string | number; title: string; viewNum: number; href: string }[];
-}) {
-  return (
-    <section>
-      <SectionHead icon="🔥" title="热门文章" moreHref="/essay" />
-      <div className="rounded-2xl bg-white p-2 shadow-sm">
-        <div className="m-0 list-none p-0">
-          {articles.map((a, i) => {
-            const top = i < 3;
-            return (
-              <article
-                key={a.id}
-                className="group flex transform-gpu cursor-pointer items-center gap-3 rounded-lg border-b border-gray-50 px-3 py-3 transition-all duration-200 last:border-0 hover:bg-[var(--list-row-hover)] hover:pl-4 hover:shadow-sm"
-              >
-                <span
-                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-xs font-bold transition-all duration-200 group-hover:scale-110 group-hover:shadow ${
-                    top ? "bg-[#ff4d4f] text-white" : "bg-gray-100 text-gray-500"
-                  }`}
-                >
-                  {i + 1}
-                </span>
-                <Link
-                  href={a.href}
-                  className="flex-1 truncate text-sm text-gray-700 transition-all duration-200 group-hover:translate-x-0.5 group-hover:font-medium hover-brand-title"
-                >
-                  {a.title}
-                </Link>
-                <span className="flex-shrink-0 text-xs tabular-nums text-gray-400 transition-colors duration-200 hover-brand-title">
-                  {a.viewNum} 阅读
-                </span>
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-
-/** AI 提示词：绘图/文字两面板服务端直出 + 推荐内容（常驻） */
-function PromptSection({
-  prompts,
-  recommends
-}: {
-  prompts: HomePrompt[];
-  recommends: FeaturedItem[];
-}) {
-  const kinds: Array<"draw" | "text"> = ["draw", "text"];
-  const labelOf = (k: "draw" | "text") =>
-    k === "draw" ? "AI 绘图提示词" : "AI 文字提示词";
-  return (
-    <section data-tabs="prompt">
-      <div className="tab-bar mb-4 flex items-center justify-between">
-        <div className="flex flex-wrap gap-2">
-          {kinds.map((k) => (
-            <button
-              key={k}
-              type="button"
-              data-tab={k}
-              data-active={k === "draw"}
-              className="tab-pill rounded-full px-4 py-1.5 text-sm"
-            >
-              {labelOf(k)}
-            </button>
-          ))}
-        </div>
-        <Link
-          href="/painting"
-          className="text-sm text-gray-500 hover:text-[#3874F7]"
-        >
-          全部绘图提示词
-        </Link>
-      </div>
-      <div className="tab-panels">
-        {kinds.map((k) => (
-          <div
-            key={k}
-            data-panel={k}
-            className={k === "draw" ? "" : "hidden"}
-          >
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {prompts
-                .filter((p) => p.kind === k)
-                .slice(0, 12)
-                .map((p) => (
-                  <article key={p.id}>
-                    <Link
-                      href={p.href ?? `/painting/case/${p.id}`}
-                      className="group hover-brand-lift block h-full overflow-hidden rounded-2xl bg-white shadow-sm"
-                    >
-                      {/* 封面：有 cover 用真实图，加载失败则隐藏 img 让分类渐变透出（不破图） */}
-                      <div
-                        className="relative flex h-32 w-full items-center justify-center overflow-hidden text-4xl transition-transform duration-200 group-hover:scale-105"
-                        style={{
-                          background:
-                            k === "draw"
-                              ? "linear-gradient(135deg,#ffd9ea,#ffb6cf)"
-                              : "linear-gradient(135deg,#d3e4ff,#a9c6ff)"
-                        }}
-                      >
-                        {p.cover && (
-                          <SafeCover
-                            src={p.cover}
-                            alt={p.title}
-                            className="absolute inset-0 h-full w-full object-cover"
-                          />
-                        )}
-                        {!p.cover && (
-                          <span aria-hidden="true">{k === "draw" ? "🎨" : "✍️"}</span>
-                        )}
-                        {/* 目标站绘卡片左上「模板」角标 */}
-                        {k === "draw" && p.cover && (
-                          <span className="absolute left-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                            模板
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-4">
-                        <h3 className="line-clamp-1 text-sm font-semibold text-gray-900 hover-brand-title">
-                          {stripEmojiPrefix(p.title)}
-                        </h3>
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {p.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="rounded px-1.5 py-0.5 text-xs"
-                              style={{ background: "var(--chip-bg)", color: "var(--chip-text)" }}
-                            >
-                              #{t}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </Link>
-                  </article>
-                ))}
-            </div>
-          </div>
+    <RankCard title="🌟 AI 资讯" moreHref="/news">
+      <div>
+        {news.slice(0, 10).map((n) => (
+          <RankItem key={n.id} rank={n.rank} title={n.title} href={`/news/${n.id}`} />
         ))}
       </div>
+    </RankCard>
+  );
+}
 
-      {/* 推荐内容（常驻，不随 Tab 切换） */}
-      <div className="mt-8 rounded-2xl bg-white p-5 shadow-sm">
-        <div className="mb-3 font-semibold text-gray-900">推荐内容</div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {recommends.map((r) => (
-            <article
-              key={r.id}
-              className="group hover-brand flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700"
-            >
-              <span
-                className="font-semibold hover-brand-title"
-                style={{ color: BRAND }}
+/** 精选推荐：5 张 16:9 内容大卡（原创标题，链接站内真实路由） */
+const FEATURED_ORIGINAL: FeaturedItem[] = [
+  { id: 1, title: "提示词工程入门：让 AI 精准理解你的需求", href: "/prompt" },
+  { id: 2, title: "Vibe Coding 工作法：与 AI 结对编程的正确姿势", href: "/essay" },
+  { id: 3, title: "AI 绘图从零开始：一句提示词生成一张可用配图", href: "/painting" },
+  { id: 4, title: "AI 工具选型实战：按场景搭建你的高效工具箱", href: "/tool" },
+  { id: 5, title: "搭建个人 AI 工作流：让效率翻倍的五个习惯", href: "/mcp" }
+];
+const FEATURED_ICONS = ["💡", "🚀", "🎨", "🔥", "🛠️"];
+const FEATURED_GRADS = [
+  "linear-gradient(135deg,#dbeafe,#93c5fd)",
+  "linear-gradient(135deg,#d1fae5,#6ee7b7)",
+  "linear-gradient(135deg,#ffe4e6,#fda4af)",
+  "linear-gradient(135deg,#fef3c7,#fcd34d)",
+  "linear-gradient(135deg,#ede9fe,#c4b5fd)"
+];
+
+function FeaturedSection() {
+  return (
+    <section className="rounded-2xl">
+      <SectionBar title="精选推荐" h2 />
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-5">
+        {FEATURED_ORIGINAL.map((f, i) => (
+          <Link key={f.id} href={f.href ?? "/tool"} className="group text-black">
+            <article className="overflow-hidden rounded-xl bg-white transition-all hover:shadow-md">
+              <div
+                className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden text-5xl transition-transform duration-300 group-hover:scale-105"
+                style={{ background: FEATURED_GRADS[i % FEATURED_GRADS.length] }}
               >
-                #
-              </span>
-              <span className="line-clamp-1 text-gray-700 hover-brand-title">
-                {r.title}
-              </span>
+                <span aria-hidden="true">{FEATURED_ICONS[i % FEATURED_ICONS.length]}</span>
+              </div>
+              <h3 className="line-clamp-1 overflow-hidden text-ellipsis p-3 text-md font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]">
+                {f.title}
+              </h3>
             </article>
-          ))}
-        </div>
+          </Link>
+        ))}
       </div>
     </section>
   );
 }
 
-/** 学习教程：教程/课程/百科三面板服务端直出 + 右侧小助手二维码（常驻，编辑精选静态内容） */
-function ArticleSection({ articles }: { articles: Article[] }) {
+/** AI 交流社区：3 条紧凑条目（40px 头像 + 作者·时间 + 标题 + 摘要 line-clamp-2） */
+function CommunitySection({ posts }: { posts: AiPost[] }) {
+  return (
+    <section>
+      <SectionBar title="AI 交流社区" moreHref="/essay" />
+      <div className="space-y-4">
+        {posts.slice(0, 3).map((p) => (
+          <article key={p.id} className="cursor-pointer rounded-xl bg-white p-4 transition-colors">
+            <Link href={`/essay/${p.id}`} className="flex items-start gap-4">
+              <span
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-base font-medium text-white"
+                style={{ background: `hsl(${(p.id * 67) % 360} 55% 55%)` }}
+                aria-hidden="true"
+              >
+                {String(p.authorName || "友").slice(0, 1)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[14px] text-[#6b7280]">
+                  <span className="font-medium text-[#374151]">{p.authorName}</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{String(p.createTime || "").slice(5, 16)}</span>
+                </div>
+                <h3 className="mt-1 line-clamp-1 text-[16px] font-semibold text-[#1f2937]">{p.title}</h3>
+                <p className="mt-1 line-clamp-2 text-[14px] leading-[1.6] text-[#6b7280]">{p.content}</p>
+              </div>
+            </Link>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 学习教程 / 项目课程 / 知识百科：24px 文字 tab + 主列 76% 横卡 + 右栏小助手/社媒 */
+function LearnSection() {
   const tabs = [
     { key: "tutorial", label: "AI 学习教程" },
     { key: "course", label: "AI 项目课程" },
     { key: "wiki", label: "AI 知识百科" }
   ];
-  // 课程/百科历史数据无封面，用教程真实封面循环兜底，保证三个面板都带配图
-  const fallbackCovers = articles
-    .filter((a) => a.cover)
-    .map((a) => a.cover as string);
+  const wikiOriginal = MOCK_ARTICLES.filter((a) => a.category === "wiki").slice(0, 5);
+  const dataOf = (key: string) =>
+    key === "wiki" ? wikiOriginal : HOME_ORIGINAL_TUTORIALS.filter((a) => a.category === key);
+  const CARD_ICONS = ["📘", "🧭", "⌨️", "🎨", "🗂️", "🤖", "🔎", "⚙️"];
+  const CARD_GRADS = [
+    "linear-gradient(135deg,#dbeafe,#93c5fd)",
+    "linear-gradient(135deg,#ede9fe,#c4b5fd)",
+    "linear-gradient(135deg,#d1fae5,#6ee7b7)",
+    "linear-gradient(135deg,#ffe4e6,#fda4af)",
+    "linear-gradient(135deg,#fef3c7,#fcd34d)",
+    "linear-gradient(135deg,#cffafe,#67e8f9)",
+    "linear-gradient(135deg,#fce7f3,#f9a8d4)",
+    "linear-gradient(135deg,#e0f2fe,#7dd3fc)"
+  ];
+  const card = (a: (typeof HOME_ORIGINAL_TUTORIALS)[number], i: number, semantic: boolean) => {
+    const href = a.category === "wiki" ? "/resource/encyclopedia" : "/resource/learn";
+    const icon = CARD_ICONS[i % CARD_ICONS.length];
+    const grad = CARD_GRADS[i % CARD_GRADS.length];
+    const coverBlock = (
+      <div
+        className="relative flex h-[64px] w-[107px] flex-shrink-0 items-center justify-center overflow-hidden rounded text-2xl md:h-[128px] md:w-[213px] md:text-4xl"
+        style={{ background: a.cover ? "#f5f5f5" : grad }}
+      >
+        {a.cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={a.cover} alt={a.title} loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <span aria-hidden="true">{icon}</span>
+        )}
+      </div>
+    );
+    const body = (
+      <>
+        {coverBlock}
+        <div className="min-w-0 flex-1">
+          {semantic ? (
+            <h3 className="line-clamp-1 text-lg font-semibold text-slate-900">{a.title}</h3>
+          ) : (
+            <div className="line-clamp-1 text-lg font-semibold text-slate-900">{a.title}</div>
+          )}
+          <p className="mt-1 line-clamp-2 text-sm text-slate-600 md:line-clamp-3">{a.description}</p>
+        </div>
+      </>
+    );
+    if (!semantic) {
+      return (
+        <div key={a.id} className="mb-2 hidden rounded-sm bg-white p-4 md:flex md:items-start md:gap-4">
+          {body}
+        </div>
+      );
+    }
+    return (
+      <article key={a.id} className="mb-2 rounded-sm bg-white">
+        <Link href={href} className="flex cursor-pointer items-start gap-4 p-4 transition-opacity hover:opacity-80">
+          {body}
+        </Link>
+      </article>
+    );
+  };
   return (
-    <section>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        <div className="lg:col-span-3" data-tabs="article">
-          <div className="tab-bar mb-4 flex flex-wrap gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                data-tab={t.key}
-                data-active={t.key === "tutorial"}
-                className="tab-pill rounded-full px-4 py-1.5 text-sm"
-              >
-                {t.label}
-              </button>
-            ))}
+    <section data-tabs="article">
+      {/* 文字型 tab（24px + 竖线分隔，非 pill button，对齐目标站） */}
+      <div className="tab-bar mb-2 flex items-center gap-3">
+        {tabs.map((t, i) => (
+          <div key={t.key} className="flex items-center gap-3">
+            {i > 0 && <div className="h-5 w-px bg-gray-200" aria-hidden="true" />}
+            <div
+              data-tab={t.key}
+              data-active={t.key === "tutorial"}
+              className="cursor-pointer text-[24px] font-medium transition-colors"
+              style={{ color: t.key === "tutorial" ? BRAND : "#1f2937" }}
+            >
+              {t.label}
+            </div>
           </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-6 md:flex-row">
+        <div className="w-full md:w-[76%]">
           <div className="tab-panels">
             {tabs.map((t) => (
-              <div
-                key={t.key}
-                data-panel={t.key}
-                className={t.key === "tutorial" ? "" : "hidden"}
-              >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {articles
-                    .filter((a) => a.category === t.key)
-                    .slice(0, 6)
-                    .map((a, i) => {
-                      const cover = a.cover || fallbackCovers[i % fallbackCovers.length];
-                      return (
-                      <article
-                        key={a.id}
-                        className="group hover-brand-lift flex cursor-pointer gap-3 rounded-2xl bg-white p-4 shadow-sm"
-                      >
-                        {/* 真实封面：1:1 对齐目标站「教程/课程/百科卡片均带配图」 */}
-                        <div
-                          className="relative flex h-16 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg text-2xl"
-                          style={{ background: "var(--tint-blue)" }}
-                        >
-                          {cover ? (
-                            <SafeCover
-                              src={cover}
-                              alt={a.title}
-                              className="absolute inset-0 h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span aria-hidden="true">📘</span>
-                          )}
-                        </div>
-                        <div className="flex flex-col justify-center">
-                          <h3 className="line-clamp-2 font-medium text-gray-900 hover-brand-title">
-                            {a.title}
-                          </h3>
-                          <div className="mt-2 text-xs text-gray-400">
-                            toolly · 精选
-                          </div>
-                        </div>
-                      </article>
-                      );
-                    })}
+              <div key={t.key} data-panel={t.key} className={t.key === "tutorial" ? "" : "hidden"}>
+                <div className="grid grid-cols-1 gap-4">
+                  {dataOf(t.key).map((a, i) => card(a, i, t.key === "tutorial"))}
                 </div>
               </div>
             ))}
@@ -459,9 +323,8 @@ function ArticleSection({ articles }: { articles: Article[] }) {
             </button>
           </div>
         </div>
-
-        {/* 小助手二维码（静态常驻） */}
-        <aside className="lg:col-span-1">
+        {/* 右栏：小助手 + 社媒挂件 */}
+        <aside className="w-full md:w-[24%]">
           <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
             <div
               className="mx-auto flex h-32 w-32 items-center justify-center rounded-xl text-5xl"
@@ -469,13 +332,18 @@ function ArticleSection({ articles }: { articles: Article[] }) {
             >
               📱
             </div>
-            <div className="mt-3 text-sm font-semibold text-gray-900">
-              扫码添加小助手
-            </div>
+            <h3 className="mt-3 text-sm font-semibold text-gray-900">扫码添加小助手</h3>
             <div className="mt-1 text-xs leading-relaxed text-gray-400">
-              免费领 AI 大模型应用学习路线，
-              <br />
-              保姆级写简历指南
+              免费领AI大模型应用学习路线，保姆级写简历指南
+            </div>
+            <div className="mt-4 border-t border-gray-100 pt-4 text-xs text-gray-500">
+              更多干货和福利，可从以下平台获取！
+            </div>
+            <div className="mt-2 flex flex-col items-center gap-1 text-sm text-[#374151]">
+              <span className="cursor-pointer hover:text-[#3874F7]">公众号</span>
+              <span className="cursor-pointer hover:text-[#3874F7]">官方抖音</span>
+              <span className="cursor-pointer hover:text-[#3874F7]">知乎主页</span>
+              <span className="cursor-pointer hover:text-[#3874F7]">B站主页</span>
             </div>
           </div>
         </aside>
@@ -484,75 +352,249 @@ function ArticleSection({ articles }: { articles: Article[] }) {
   );
 }
 
+/** AI 提示词：24px 文字 tab + 6 张绘图卡（模板角标 + 封面 + h3 + tags） */
+function PromptSection({ prompts }: { prompts: HomePrompt[] }) {
+  const kinds: Array<"draw" | "text"> = ["draw", "text"];
+  const labelOf = (k: "draw" | "text") => (k === "draw" ? "AI 绘图提示词" : "AI 文字提示词");
+  const card = (p: HomePrompt, semantic: boolean) => {
+    const inner = (
+      <>
+        <div
+          className="relative flex h-32 w-full items-center justify-center overflow-hidden text-4xl transition-transform duration-200 group-hover:scale-105"
+          style={{
+            background:
+              p.kind === "draw" ? "linear-gradient(135deg,#ffd9ea,#ffb6cf)" : "linear-gradient(135deg,#d3e4ff,#a9c6ff)"
+          }}
+        >
+          {p.cover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.cover} alt={p.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          {!p.cover && <span aria-hidden="true">{p.kind === "draw" ? "🎨" : "✍️"}</span>}
+          {p.kind === "draw" && p.cover && (
+            <span className="absolute left-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white">
+              模板
+            </span>
+          )}
+        </div>
+        <div className="p-3">
+          {semantic ? (
+            <h3 className="line-clamp-1 text-sm font-semibold text-gray-900">{stripEmojiPrefix(p.title)}</h3>
+          ) : (
+            <div className="line-clamp-1 text-sm font-semibold text-gray-900">{stripEmojiPrefix(p.title)}</div>
+          )}
+          <div className="mt-2 flex flex-wrap gap-1">
+            {p.tags.map((t) => (
+              <span
+                key={t}
+                className="rounded px-1.5 py-0.5 text-xs"
+                style={{ background: "var(--chip-bg)", color: "var(--chip-text)" }}
+              >
+                #{t}
+              </span>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+    return (
+      <Link key={p.id} href={p.href ?? `/painting/case/${p.id}`} className="group block h-full overflow-hidden rounded-2xl bg-white shadow-sm hover:shadow-md">
+        {inner}
+      </Link>
+    );
+  };
+  return (
+    <section data-tabs="prompt">
+      <div className="mb-5 flex items-center justify-between">
+        <div className="tab-bar flex items-center gap-3">
+          {kinds.map((k, i) => (
+            <div key={k} className="flex items-center gap-3">
+              {i > 0 && <div className="h-5 w-px bg-gray-200" aria-hidden="true" />}
+              <div
+                data-tab={k}
+                data-active={k === "draw"}
+                className="cursor-pointer text-[24px] font-semibold transition-colors"
+                style={{ color: k === "draw" ? BRAND : "#1f2937" }}
+              >
+                {labelOf(k)}
+              </div>
+            </div>
+          ))}
+        </div>
+        <Link href="/painting" className="text-sm text-gray-500 hover:text-[#3874F7]">
+          全部绘图提示词
+        </Link>
+      </div>
+      <div className="tab-panels">
+        {kinds.map((k) => (
+          <div key={k} data-panel={k} className={k === "draw" ? "" : "hidden"}>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {prompts
+                .filter((p) => p.kind === k)
+                .slice(0, 6)
+                .map((p) => card(p, k === "draw"))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 推荐内容：6 条彩色编号白卡 */
+const RECOMMEND_COLORS = ["#F59E0B", "#3B82F6", "#10B981", "#8B5CF6", "#EC4899", "#06B6D4"];
+function RecommendSection({ recommends }: { recommends: FeaturedItem[] }) {
+  return (
+    <section>
+      <div className="mb-5 flex items-center justify-between">
+        <div className={HEAD_CLS}>推荐内容</div>
+      </div>
+      <div className="flex flex-col gap-4">
+        {recommends.slice(0, 6).map((r, i) => (
+          <Link key={r.id} href={r.href ?? "/tool"} className="group block">
+            <div className="flex items-center gap-4 rounded-xl bg-white p-4 px-5 transition-all">
+              <span className="shrink-0 text-[18px] font-bold" style={{ color: RECOMMEND_COLORS[i % RECOMMEND_COLORS.length] }}>
+                #{i + 1}
+              </span>
+              <span className="line-clamp-2 text-[15px] leading-relaxed text-[#1f2937] transition-colors group-hover:text-[#3874F7]">
+                {r.title}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** AI 工具大全：tablist div + 紧凑工具卡（圆形 logo + h5 名称 + sub 描述），单面板 12 张 */
+function ToolSection({ tools, toolTabs }: { tools: AiTool[]; toolTabs: { key: number; label: string }[] }) {
+  const card = (tool: AiTool, i: number, semantic: boolean) => {
+    const body = (
+      <>
+        {tool.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={tool.logo} alt={tool.name} loading="lazy" className="h-10 w-10 rounded-full object-cover" />
+        ) : (
+          <span
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-sm font-medium text-white"
+            style={{ background: `hsl(${(tool.id * 47) % 360} 55% 55%)` }}
+            aria-hidden="true"
+          >
+            {String(tool.name || "?").slice(0, 1)}
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col">
+          {semantic ? (
+            <h5 className="line-clamp-1 break-all text-sm font-medium">{tool.name}</h5>
+          ) : (
+            <div className="line-clamp-1 break-all text-sm font-medium">{tool.name}</div>
+          )}
+          <sub className="line-clamp-1 break-all text-xs text-gray-400">{tool.description || ""}</sub>
+        </div>
+      </>
+    );
+    const cls =
+      "flex cursor-pointer items-center gap-2 !rounded-xl !bg-white !p-3 !py-[18.5px] shadow-sm transition-all hover:!bg-[#f9fafb] hover:opacity-80";
+    if (!semantic) {
+      return (
+        <div key={tool.id} className={cls}>
+          {body}
+        </div>
+      );
+    }
+    return (
+      <Link key={tool.id} href={`/tool/${tool.id}`} className={cls + " text-black hover:text-black/80"}>
+        {body}
+      </Link>
+    );
+  };
+  return (
+    <section data-tabs="tool">
+      <SectionBar title="AI 工具大全" moreHref="/tool" moreLabel="查看更多" />
+      <div
+        role="tablist"
+        aria-label="工具大类"
+        className="tab-bar mb-3 flex flex-wrap gap-4 rounded-xl bg-white p-4"
+      >
+        {toolTabs.map((t) => (
+          <div
+            key={t.key}
+            data-tab={t.key}
+            data-active={t.key === toolTabs[0].key}
+            className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+            style={{
+              background: t.key === toolTabs[0].key ? BRAND : "#f3f4f6",
+              color: t.key === toolTabs[0].key ? "#fff" : "#374151"
+            }}
+          >
+            {t.label}
+          </div>
+        ))}
+      </div>
+      <div className="tab-panels">
+        {toolTabs.map((t, ti) => (
+          <div key={t.key} data-panel={t.key} className={ti === 0 ? "" : "hidden"}>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              {tools
+                .filter((x) => x.categoryId === t.key)
+                .slice(0, 12)
+                .map((tool, i) => card(tool, i, ti === 0))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 🔥 热门文章（沉底独立白卡，10 条带阅读数） */
+function HotArticlesSection({
+  articles
+}: {
+  articles: { id: string | number; title: string; viewNum: number; href: string }[];
+}) {
+  return (
+    <RankCard title="🔥 热门文章">
+      <div>
+        {articles.slice(0, 10).map((a, i) => (
+          <RankItem key={a.id} rank={i + 1} title={a.title} href={a.href} meta={`${a.viewNum || 0} 阅读`} />
+        ))}
+      </div>
+    </RankCard>
+  );
+}
+
 /**
  * 首页内容（Server Component，动态渲染）。
- * 各板块数据服务端直连后端实时拉取（工具/社区/资讯/热门文章/提示词/分类），
- * 任一接口异常均回退到内置 mock，保证首屏完整且绝不整页崩溃。
- * 编辑精选、推荐内容、热门搜索、学习教程三栏为人工精选静态内容，沿用 mock。
+ * 2026-11-29 1:1 对齐目标站 11 月改版后结构：
+ * Hero → 🌟 AI 资讯 → 精选推荐(5 张内容大卡) → AI 交流社区(3 条长摘要)
+ * → 学习教程三 tab(主列 76% + 小助手/社媒右栏) → AI 提示词 → 推荐内容(6 条)
+ * → AI 工具大全(紧凑卡) → 🔥 热门文章(沉底独立栏)
+ * 各板块数据服务端直连后端实时拉取，任一接口异常回退内置数据；内容全部原创。
  */
 export default async function HomeMagazine() {
-  const [toolsRaw, postsRaw, newsRaw, promptsRaw, catsRaw] = await Promise.all([
-    serverFetch<PageResult<AiTool>>("/ai_tool/list/page", {
-      current: 1,
-      pageSize: 600
-    }),
-    serverFetch<PageResult<AiPost>>("/ai_post/list/page", {
-      current: 1,
-      pageSize: 30
-    }),
-    serverFetch<PageResult<any>>("/ai_news/list/page", {
-      current: 1,
-      pageSize: 20
-    }),
-    serverFetch<PageResult<AiPrompt>>("/ai_prompt/list/page", {
-      current: 1,
-      pageSize: 30
-    }),
+  const [toolsRaw, postsRaw, promptsRaw, catsRaw] = await Promise.all([
+    serverFetch<PageResult<AiTool>>("/ai_tool/list/page", { current: 1, pageSize: 600 }),
+    serverFetch<PageResult<AiPost>>("/ai_post/list/page", { current: 1, pageSize: 30 }),
+    serverFetch<PageResult<AiPrompt>>("/ai_prompt/list/page", { current: 1, pageSize: 30 }),
     serverFetch<Category[]>("/category/list")
   ]);
 
-  // 工具：实时优先，失败回退 mock
   const tools: AiTool[] = toolsRaw?.records?.length ? toolsRaw.records : MOCK_TOOLS;
-
-  // 首页精选推荐：优先「推荐」工具，其次「热门」，再用其余补足 6 张；
-  // 用工具真实 logo 作封面（第一方资源、SSR 直出、无渐变占位），链接到工具详情页。
-  const featuredTools: AiTool[] = (() => {
-    const rec = tools.filter((t) => t.isRecommended);
-    const hot = tools.filter((t) => !t.isRecommended && t.isHot);
-    const rest = tools.filter((t) => !t.isRecommended && !t.isHot);
-    // 目标站首页「精选推荐」为 12 张带封面的工具卡，这里对齐数量与结构（grid 自动折行）
-    return [...rec, ...hot, ...rest].slice(0, 12);
-  })();
-
-  // 分类 Tab：实时分类（按 sort 排序），失败回退 mock
   const toolTabs: { key: number; label: string }[] =
     catsRaw && catsRaw.length
       ? [...catsRaw]
           .sort((a, b) => (a.sort || 0) - (b.sort || 0))
           .map((c) => ({ key: c.id, label: c.name }))
       : MOCK_TOOL_TABS;
-
-  // 社区帖子：实时优先
   const posts: AiPost[] = postsRaw?.records?.length ? postsRaw.records : MOCK_POSTS;
 
-  // AI 资讯：实时优先，归一化 rank/hot（后端 sort 字段即排序位，hot=1 表示热门）
-  const news: NewsItem[] = (newsRaw?.records?.length ? newsRaw.records : MOCK_NEWS).map(
-    (n: any, i: number) => ({
-      id: n.id,
-      rank: typeof n.sort === "number" && n.sort > 0 ? n.sort : i + 1,
-      title: n.title,
-      hot: !!n.hot,
-      content: n.content,
-      summary: n.summary,
-      createTime: n.createTime
-    })
-  );
-
-  // 热门文章：实时帖子按阅读量降序取前 10，链接到帖子详情
+  // 热门文章：实时帖子按阅读量降序取前 10
   const hotArticles = (
     posts.length
       ? [...posts].sort((a, b) => (b.viewNum || 0) - (a.viewNum || 0)).slice(0, 10)
-      : MOCK_HOT_ARTICLES
+      : []
   ).map((p: any) => ({
     id: p.id,
     title: p.title,
@@ -560,10 +602,7 @@ export default async function HomeMagazine() {
     href: `/essay/${p.id}`
   }));
 
-  // 首页提示词：1:1 对齐目标站 目标站
-  // 目标站「AI 绘图提示词」卡用的是真实图库条目（标题/tags/封面），且封面是第一方本地资源；
-  // 后端 AiPrompt 的 cover 走外链 CDN 会被拦（线上退化为渐变占位），故 draw 卡改用 PAINTING_GALLERY。
-  // 目标站首页 draw 卡顺序（REA 证据 2026-11-18）：吉伊卡哇→城市窗外→关键角色→复古怀旧→简约手绘→黏土定格
+  // 首页提示词：绘图卡用本地图库（目标站首页 draw 卡顺序），文字卡走接口/mock
   const DRAW_HOME_ORDER = [
     "吉伊卡哇风格科普插画",
     "城市窗外风景照",
@@ -584,17 +623,14 @@ export default async function HomeMagazine() {
     href: `/painting/case/${g.id}`
   }));
   const DRAW_KEYWORDS = ["绘画", "绘图", "图片", "图像", "设计", "插画", "二次元", "3D", "漫", "画"];
-  const textCards: HomePrompt[] = (
-    promptsRaw?.records?.length ? promptsRaw.records : MOCK_PROMPTS
-  )
+  const textCards: HomePrompt[] = (promptsRaw?.records?.length ? promptsRaw.records : MOCK_PROMPTS)
     .map((p: any, i: number) => {
       const cat = p.categoryName || "";
-      const kind: "draw" | "text" = DRAW_KEYWORDS.some((k) => cat.includes(k))
-        ? "draw"
-        : "text";
+      const kind: "draw" | "text" = DRAW_KEYWORDS.some((k) => cat.includes(k)) ? "draw" : "text";
       return { p, cat, kind, i };
     })
     .filter((x) => x.kind === "text")
+    .slice(0, 6)
     .map(({ p, cat, i }) => ({
       id: p.id,
       title: p.title,
@@ -606,16 +642,14 @@ export default async function HomeMagazine() {
 
   return (
     <div className="pb-10">
-      {/* ===== Hero 搜索区（文案静态 + 原生 form 无 JS 可提交） ===== */}
+      {/* ===== Hero 搜索区 ===== */}
       <section style={{ background: "var(--hero-bg)" }}>
         <div className="container-1200 py-10 text-center md:py-14">
           <h1 className="m-0 text-4xl font-extrabold leading-tight text-gray-900 md:text-5xl">
             探索 AI，
             <span style={{ color: BRAND }}>从这里开始</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-gray-500">
-            {SITE.slogan}
-          </p>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-gray-500">{SITE.slogan}</p>
 
           <form action="/search" method="get" className="home-search-form" role="search">
             <input
@@ -625,19 +659,18 @@ export default async function HomeMagazine() {
               className="home-search-input"
               aria-label="全站搜索"
             />
-            <button type="submit" className="home-search-btn">
+            <button type="submit" className="home-search-btn" aria-label="全站搜索">
               搜索
             </button>
           </form>
 
-          <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-sm">
-            <span className="text-gray-400">热门搜索：</span>
+          <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-gray-500">
+            <span className="opacity-70">热门搜索：</span>
             {HOT_SEARCHES.map((s) => (
               <Link
                 key={s}
                 href={`/search?keyword=${encodeURIComponent(s)}`}
-                className="cursor-pointer rounded-full px-3 py-1 transition hover:text-[#3874F7]"
-                style={{ background: "var(--chip-bg)", color: "var(--chip-text)" }}
+                className="cursor-pointer transition hover:text-[#3874F7]"
               >
                 {s}
               </Link>
@@ -647,104 +680,29 @@ export default async function HomeMagazine() {
       </section>
 
       <div className="container-1200 mt-8 space-y-12">
-        {/* ===== 精选推荐（6 张真实封面卡，SSR 直出，去掉渐变占位） ===== */}
-        <section>
-          <SectionHead title="精选推荐" />
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-            {featuredTools.map((t, idx) => (
-              <article key={t.id}>
-                <Link
-                  href={`/tool/${TOOL_REAL_IDS[String(t.id)] || t.id}`}
-                  className="group hover-brand-lift block h-full overflow-hidden rounded-2xl bg-white shadow-sm"
-                >
-                  {/* 真实封面：工具 logo（第一方资源），无 logo 时退化品牌图标，不再用渐变占位 */}
-                  <div
-                    className="flex h-28 w-full items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105"
-                    style={{ background: "var(--surface)", borderBottom: "1px solid var(--chip-border)" }}
-                  >
-                    {t.logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={t.logo}
-                        alt={t.name}
-                        loading="lazy"
-                        style={{ width: 56, height: 56, objectFit: "contain" }}
-                      />
-                    ) : (
-                      <span className="text-3xl" aria-hidden="true">
-                        {BANNER_ICONS[idx % BANNER_ICONS.length]}
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 hover-brand-title">
-                      {t.name}
-                    </h3>
-                  </div>
-                </Link>
-              </article>
-            ))}
-          </div>
-        </section>
+        {/* 1. 🌟 AI 资讯（独立白卡，紧跟 Hero） */}
+        <NewsSection news={ORIGINAL_NEWS} />
 
-        {/* ===== 最近浏览（localStorage，仅在有记录时显示） ===== */}
-        <RecentTools />
+        {/* 2. 精选推荐（5 张 16:9 内容大卡，唯一 h2） */}
+        <FeaturedSection />
 
-        {/* ===== 双栏：AI 工具大全（主列） + 🌟 AI 资讯（右侧栏） ===== */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
-            <ToolSection tools={tools} toolTabs={toolTabs} />
-          </div>
-          <aside className="min-w-0">
-            <NewsSection news={news} />
-          </aside>
-        </div>
+        {/* 3. AI 交流社区（3 条长摘要紧凑条目） */}
+        <CommunitySection posts={posts} />
 
-        {/* ===== 双栏：AI 交流社区（主列，单列紧凑条目） + 🔥 热门文章（右侧栏） ===== */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <section className="min-w-0 lg:col-span-2">
-            <SectionHead title="AI 交流社区" moreHref="/essay" />
-            {/* 对齐目标站：单列紧凑条目（头像 + 作者·时间 + 标题 + 摘要），仅展示 3-4 条 */}
-            <div className="grid grid-cols-1 gap-3">
-              {posts.slice(0, 4).map((p) => (
-                <article key={p.id}>
-                  <Link
-                    href={`/essay/${p.id}`}
-                    className="group hover-brand-lift flex h-full gap-3 rounded-2xl bg-white p-4 shadow-sm"
-                  >
-                    <span
-                      className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-base"
-                      aria-hidden="true"
-                    >
-                      👤
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex items-center gap-2 text-xs text-gray-400">
-                        <span className="font-medium text-gray-700">{p.authorName}</span>
-                        <span>· {String(p.createTime || "").slice(5, 16)}</span>
-                      </div>
-                      <h3 className="line-clamp-1 font-semibold text-gray-900 hover-brand-title">
-                        {p.title}
-                      </h3>
-                      <div className="mt-0.5 line-clamp-1 text-sm text-gray-500">
-                        {p.content}
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-              ))}
-            </div>
-          </section>
-          <aside className="min-w-0">
-            <HotArticlesSection articles={hotArticles} />
-          </aside>
-        </div>
+        {/* 4. 学习教程/项目课程/知识百科（主列 76% + 小助手/社媒右栏） */}
+        <LearnSection />
 
-        {/* ===== AI 提示词（两面板 SSR 直出 + 推荐内容） ===== */}
-        <PromptSection prompts={homePrompts} recommends={RECOMMENDS} />
+        {/* 5. AI 提示词（绘图/文字两面板） */}
+        <PromptSection prompts={homePrompts} />
 
-        {/* ===== 学习教程 / 项目课程 / 知识百科（三面板 SSR 直出 + 二维码） ===== */}
-        <ArticleSection articles={MOCK_ARTICLES} />
+        {/* 6. 推荐内容（6 条彩色编号） */}
+        <RecommendSection recommends={RECOMMENDS} />
+
+        {/* 7. AI 工具大全（紧凑卡，全部面板直出、默认面板可见） */}
+        <ToolSection tools={tools} toolTabs={toolTabs} />
+
+        {/* 8. 🔥 热门文章（沉底独立白卡） */}
+        <HotArticlesSection articles={hotArticles} />
       </div>
 
       {/* 唯一的客户端水合组件：接管所有 [data-tabs] 的切换行为 */}

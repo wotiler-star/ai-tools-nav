@@ -19,12 +19,13 @@ export default function TabController() {
 
       const onClick = (e: Event) => {
         const target = e.target as HTMLElement;
-        const btn = target.closest<HTMLElement>("button[data-tab]");
+        // 2026-11-29 对齐目标站：tab 由 button 改为 div（非表单控件），选择器兼容两种形态
+        const btn = target.closest<HTMLElement>("[data-tab]");
         if (!btn || !root.contains(btn)) return;
         const tab = btn.dataset.tab;
         if (!tab) return;
 
-        root.querySelectorAll<HTMLElement>("button[data-tab]").forEach((b) => {
+        root.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => {
           b.dataset.active = String(b.dataset.tab === tab);
         });
         root.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => {

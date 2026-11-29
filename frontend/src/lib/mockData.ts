@@ -604,13 +604,27 @@ export const HOME_PROMPTS: HomePrompt[] = [
 
 // ===== 推荐内容（提示词区下方） =====
 export const RECOMMENDS: FeaturedItem[] = [
-  { id: 1, title: "AI 大模型应用开发学习路线，零基础到精通一条龙" },
-  { id: 2, title: "AI 编程工具官方文档 + 命令大全" },
-  { id: 3, title: "AI 热点监控工具项目实战" },
-  { id: 4, title: "十分钟速通 Python：AI 入门必备课" }
+  { id: 1, title: "AI 应用开发自学路线：从零基础到独立做出产品", href: "/resource/learn" },
+  { id: 2, title: "开源 AI 工具全景：主流框架与适用场景速查", href: "/tool" },
+  { id: 3, title: "智能体项目实战：从任务规划到落地交付的完整路径", href: "/essay" },
+  { id: 4, title: "提示词库精选：按场景分类的高质量提示词合集", href: "/prompt" },
+  { id: 5, title: "AI 编程入门：用自然语言写出第一个可用应用", href: "/resource/learn" },
+  { id: 6, title: "AI 绘图风格指南：常见插画风格与提示词写法", href: "/painting" }
 ];
 
 // ===== 热门文章（首页，按阅读量排序，1:1 对齐真站 🔥 热门文章） =====
+// ===== 首页原创教程/课程内容（2026-11-29 原创铁律：教程元数据不采集目标站，全部原创撰写） =====
+export const HOME_ORIGINAL_TUTORIALS: Article[] = [
+  { id: 301, title: "AI 工具选型实战：按场景搭建你的高效工具箱", description: "写作、绘图、编程、办公四类高频场景逐一体检：每个场景给出选型思路、搭配方案与成本对比，帮你避开「什么火用什么」的盲目跟风，用最少的订阅费搭出最顺手的工具组合。", category: "tutorial" },
+  { id: 302, title: "提示词工程入门：让 AI 精准理解你的需求", description: "从角色设定、任务拆解、示例引导到输出约束，系统讲解提示词的基本结构。配套多个可直接套用的模板，覆盖写作、翻译、总结、代码四类任务，看完就能上手。", category: "tutorial" },
+  { id: 303, title: "Vibe Coding 工作法：与 AI 结对编程的正确姿势", description: "把需求说清楚、把边界画明白、把验证做扎实——这三个动作决定了 AI 结对编程的质量。本文用真实项目演示如何拆任务、如何审 AI 产出、如何在关键节点人工把关。", category: "tutorial" },
+  { id: 304, title: "AI 绘图从零开始：一句提示词生成一张可用配图", description: "以科普插画和封面配图两个目标为例，讲解主体、风格、构图、色调四要素的提示词写法，并给出常见翻车案例的修正思路，适合完全没有美术基础的读者。", category: "tutorial" },
+  { id: 305, title: "搭建个人 AI 工作流：让效率翻倍的五个习惯", description: "素材收集、快速阅读、草稿生成、校对润色、归档检索——五个环节各接入一个 AI 工具，串成完整工作流。重点不是工具本身，而是每个环节的交接标准与检查清单。", category: "tutorial" },
+  { id: 306, title: "AI 应用开发实战课：从调用 API 到上线问答机器人", description: "以一个智能问答机器人为主线，覆盖密钥管理、上下文组织、流式输出、异常兜底与部署上线，全程用轻量技术栈实现，适合有一定编程基础的入门者。", category: "course" },
+  { id: 307, title: "RAG 知识库搭建实战：让 AI 回答你自己的资料", description: "从文档清洗、切分策略、向量入库到召回评估，完整走一遍 RAG 知识库的搭建流程。附带一套简单可用的效果评测方法，避免「感觉答得还行」的模糊判断。", category: "course" },
+  { id: 308, title: "AI 办公自动化课：用脚本与智能体处理重复工作", description: "选取报表整理、邮件分类、会议纪要三个真实办公场景，演示如何用脚本加智能体把每周数小时的重复劳动压缩到几分钟，并给出可控性与安全的边界建议。", category: "course" }
+];
+
 export const HOT_ARTICLES: {
   id: number;
   title: string;
