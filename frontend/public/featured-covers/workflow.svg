@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ede9fe"/><stop offset="1" stop-color="#c4b5fd"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <g opacity="0.3" fill="#fff"><circle cx="80" cy="80" r="46"/><circle cx="560" cy="290" r="52"/></g>
+  <!-- 流程节点 -->
+  <g>
+    <rect x="90" y="150" width="110" height="60" rx="12" fill="#fff" opacity="0.95"/>
+    <rect x="265" y="150" width="110" height="60" rx="12" fill="#fff" opacity="0.95"/>
+    <rect x="440" y="150" width="110" height="60" rx="12" fill="#fff" opacity="0.95"/>
+    <path d="M200 180 L265 180" stroke="#8b5cf6" stroke-width="5" marker-end="url(#arrow)"/>
+    <path d="M375 180 L440 180" stroke="#8b5cf6" stroke-width="5" marker-end="url(#arrow)"/>
+    <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#8b5cf6"/></marker></defs>
+    <text x="145" y="188" font-size="20" text-anchor="middle" fill="#7c3aed" font-family="sans-serif">收集</text>
+    <text x="320" y="188" font-size="20" text-anchor="middle" fill="#7c3aed" font-family="sans-serif">处理</text>
+    <text x="495" y="188" font-size="20" text-anchor="middle" fill="#7c3aed" font-family="sans-serif">产出</text>
+  </g>
+  <text x="320" y="285" font-size="32" text-anchor="middle" fill="#5b21b6" font-family="sans-serif" font-weight="700">搭建个人 AI 工作流</text>
+</svg>

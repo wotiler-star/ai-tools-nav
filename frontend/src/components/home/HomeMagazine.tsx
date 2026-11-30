@@ -1,4 +1,6 @@
 import Link from "next/link";
+import fs from "fs";
+import path from "path";
 import TabController from "./TabController";
 import {
   AI_POSTS as MOCK_POSTS,
@@ -65,6 +67,34 @@ async function serverFetch<T = any>(path: string, params?: Record<string, any>):
   } catch {
     return null;
   }
+}
+
+/**
+ * 2026-11-30：首页社区/热门文章改为读取本地原创帖子数据，
+ * 不再从后端 ai_post 拉取（后端库仍有旧采集帖，会污染首页）。
+ */
+type HomePost = AiPost & { realId?: string };
+let originalPostsCache: HomePost[] | null = null;
+function loadOriginalPosts(): HomePost[] {
+  if (originalPostsCache) return originalPostsCache;
+  try {
+    const arr = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "essay-feed.json"), "utf8")) as
+      Array<{ id: string; title: string; preview: string; author: string; authorDesc: string; createTime: number; likes: number; comments: number }>;
+    originalPostsCache = arr.slice(0, 30).map((p, i) => ({
+      id: 900000 + i,
+      realId: p.id,
+      title: p.title,
+      content: p.preview.split("\n")[0],
+      authorName: p.author,
+      authorAvatar: "",
+      thumbUrl: "",
+      createTime: new Date(p.createTime).toISOString(),
+      viewNum: 3000 - i * 37,
+      likeNum: p.likes || 0,
+      commentNum: p.comments || 0
+    }));
+  } catch { originalPostsCache = []; }
+  return originalPostsCache!;
 }
 
 /** 板块标题行（24px 标题 + 右侧「更多」带箭头；对齐目标站：仅精选推荐用 h2，其余 div） */
@@ -157,11 +187,11 @@ function NewsSection({ news }: { news: NewsItem[] }) {
 
 /** 精选推荐：5 张 16:9 内容大卡（原创标题，链接站内真实路由） */
 const FEATURED_ORIGINAL: FeaturedItem[] = [
-  { id: 1, title: "提示词工程入门：让 AI 精准理解你的需求", href: "/prompt" },
-  { id: 2, title: "Vibe Coding 工作法：与 AI 结对编程的正确姿势", href: "/essay" },
-  { id: 3, title: "AI 绘图从零开始：一句提示词生成一张可用配图", href: "/painting" },
-  { id: 4, title: "AI 工具选型实战：按场景搭建你的高效工具箱", href: "/tool" },
-  { id: 5, title: "搭建个人 AI 工作流：让效率翻倍的五个习惯", href: "/mcp" }
+  { id: 1, title: "提示词工程入门：让 AI 精准理解你的需求", href: "/prompt", cover: "/featured-covers/prompt.svg" },
+  { id: 2, title: "Vibe Coding 工作法：与 AI 结对编程的正确姿势", href: "/essay", cover: "/featured-covers/vibecoding.svg" },
+  { id: 3, title: "AI 绘图从零开始：一句提示词生成一张可用配图", href: "/painting", cover: "/featured-covers/aidraw.svg" },
+  { id: 4, title: "AI 工具选型实战：按场景搭建你的高效工具箱", href: "/tool", cover: "/featured-covers/tools.svg" },
+  { id: 5, title: "搭建个人 AI 工作流：让效率翻倍的五个习惯", href: "/mcp", cover: "/featured-covers/workflow.svg" }
 ];
 const FEATURED_ICONS = ["💡", "🚀", "🎨", "🔥", "🛠️"];
 const FEATURED_GRADS = [
@@ -184,7 +214,12 @@ function FeaturedSection() {
                 className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden text-5xl transition-transform duration-300 group-hover:scale-105"
                 style={{ background: FEATURED_GRADS[i % FEATURED_GRADS.length] }}
               >
-                <span aria-hidden="true">{FEATURED_ICONS[i % FEATURED_ICONS.length]}</span>
+                {f.cover ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={f.cover} alt={f.title} loading="lazy" className="h-full w-full object-cover" />
+                ) : (
+                  <span aria-hidden="true">{FEATURED_ICONS[i % FEATURED_ICONS.length]}</span>
+                )}
               </div>
               <h3 className="line-clamp-1 overflow-hidden text-ellipsis p-3 text-md font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]" style={CLAMP(1)}>
                 {f.title}
@@ -198,14 +233,14 @@ function FeaturedSection() {
 }
 
 /** AI 交流社区：3 条紧凑条目（40px 头像 + 作者·时间 + 标题 + 摘要 line-clamp-2） */
-function CommunitySection({ posts }: { posts: AiPost[] }) {
+function CommunitySection({ posts }: { posts: HomePost[] }) {
   return (
     <section>
       <SectionBar title="AI 交流社区" moreHref="/essay" />
       <div className="space-y-4">
         {posts.slice(0, 3).map((p) => (
           <article key={p.id} className="cursor-pointer rounded-xl bg-white p-4 transition-colors">
-            <Link href={`/essay/${p.id}`} className="flex items-start gap-4">
+            <Link href={`/essay/${p.realId || p.id}`} className="flex items-start gap-4">
               <span
                 className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-base font-medium text-white"
                 style={{ background: `hsl(${(p.id * 67) % 360} 55% 55%)` }}
@@ -582,9 +617,8 @@ function HotArticlesSection({
  * 各板块数据服务端直连后端实时拉取，任一接口异常回退内置数据；内容全部原创。
  */
 export default async function HomeMagazine() {
-  const [toolsRaw, postsRaw, promptsRaw, catsRaw] = await Promise.all([
+  const [toolsRaw, promptsRaw, catsRaw] = await Promise.all([
     serverFetch<PageResult<AiTool>>("/ai_tool/list/page", { current: 1, pageSize: 600 }),
-    serverFetch<PageResult<AiPost>>("/ai_post/list/page", { current: 1, pageSize: 30 }),
     serverFetch<PageResult<AiPrompt>>("/ai_prompt/list/page", { current: 1, pageSize: 30 }),
     serverFetch<Category[]>("/category/list")
   ]);
@@ -596,7 +630,8 @@ export default async function HomeMagazine() {
           .sort((a, b) => (a.sort || 0) - (b.sort || 0))
           .map((c) => ({ key: c.id, label: c.name }))
       : MOCK_TOOL_TABS;
-  const posts: AiPost[] = postsRaw?.records?.length ? postsRaw.records : MOCK_POSTS;
+  // 首页社区数据只用本地原创帖（后端 ai_post 库仍有旧采集内容，不再引用）
+  const posts: HomePost[] = loadOriginalPosts();
 
   // 热门文章：实时帖子按阅读量降序取前 10
   const hotArticles = (
@@ -607,7 +642,7 @@ export default async function HomeMagazine() {
     id: p.id,
     title: p.title,
     viewNum: p.viewNum || 0,
-    href: `/essay/${p.id}`
+    href: `/essay/${p.realId || p.id}`
   }));
 
   // 首页提示词：绘图卡用本地图库（目标站首页 draw 卡顺序），文字卡走接口/mock
