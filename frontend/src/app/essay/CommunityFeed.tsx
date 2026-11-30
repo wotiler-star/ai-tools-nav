@@ -1,6 +1,6 @@
 "use client";
 
-// /essay 社区信息流 1:1 复刻自目标站 https://ai.codefather.cn/essay
+// /essay 社区信息流：页面结构/交互/样式对齐，内容全部原创（2026-11-30）
 // 证据：Temp/craft_essay_capture/（craft-anything 2026-11-25 抓取）
 // 颗粒度对齐（AX + DOM 实测）：article/aside/tablist/tab/tabpanel、h1×13、ul/li 列表、
 //   antd SVG 图标、分级等级图标、VIP 条件渲染、精选角标、右对齐分页、footer。
@@ -191,10 +191,10 @@ function Sidebar() {
         ))}
       </SideCard>
       <section style={{ background: "#fff", borderRadius: 8, padding: 16, display: "flex", gap: 12, alignItems: "center" }}>
-        <img src="/essay-covers/qrcode.webp" alt="程序员鱼皮公众号" style={{ width: 108, height: 108, objectFit: "cover", flexShrink: 0 }} />
+        <img src="/icon.svg" alt="toolly" style={{ width: 108, height: 108, objectFit: "cover", flexShrink: 0 }} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "#000000e0", marginBottom: 6 }}>程序员鱼皮公众号</div>
-          <div style={{ fontSize: 12, color: "#898989", lineHeight: 1.6 }}>扫码关注程序员鱼皮公众号，回复【编程资料】领取热门编程路线！</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: "#000000e0", marginBottom: 6 }}>关于 toolly 社区</div>
+          <div style={{ fontSize: 12, color: "#898989", lineHeight: 1.6 }}>分享 AI 工具使用心得、编程实践与学习成长，欢迎一起交流讨论。</div>
         </div>
       </section>
     </aside>

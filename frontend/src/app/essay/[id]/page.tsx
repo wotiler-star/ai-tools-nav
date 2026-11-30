@@ -18,8 +18,8 @@ function getDetail(id: string): PostDetail {
   return detailCache[id] || {};
 }
 
-// 社区帖详情（2026-11-26 扩采）：/essay 信息流卡片指向社区帖 id，
-// 全文（content ≤5000 字）在服务端 JSON essay-community-posts.json，920 条。
+// 社区帖详情：/essay 信息流卡片指向帖子 id，全文在服务端 JSON
+// essay-community-posts.json（920 条）。2026-11-30 起内容全部为原创生成。
 let communityCache: Record<string, EssayArticle> | null = null;
 function getCommunityPost(id: string): EssayArticle | undefined {
   if (!communityCache) {
@@ -31,10 +31,8 @@ function getCommunityPost(id: string): EssayArticle | undefined {
   return communityCache[id];
 }
 
-// /essay 详情页：列表已切换为 666 条真实文章（ESSAY_ARTICLES），详情必须同源。
-// 旧实现走 /ai_post/get（社区帖表），19 位真实文章 id 查不到 → 标题/正文兜底、SEO 全错、列表→详情断链。
-// craft-anything Check 实证：线上用真实 id 打开详情，title=「社区帖子｜toolly」、真实标题命中 0。
-// 2026-11-26：社区信息流扩采后，先查文章，再查社区帖（EssayArticle 兼容形状）。
+// /essay 详情页：先查文章库（现为空），再查 920 条原创社区帖（EssayArticle 兼容形状）。
+// 2026-11-30：文章内容全部原创，id 与原采集数据不同，详情统一走社区帖数据。
 function findArticle(id: string) {
   return ESSAY_ARTICLES.find((a) => String(a.id) === String(id)) || getCommunityPost(id);
 }

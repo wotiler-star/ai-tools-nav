@@ -1,14 +1,12 @@
-// /essay 1:1 复刻目标站 https://ai.codefather.cn/essay（craft-anything 2026-11-25 抓取）
-// 2026-11-26 扩采：服务端真分页。数据 = 13 条精选帖（11-25 DOM 抓取，推荐 tab 首屏 1:1）
-//   + 907 条真实社区帖（api.codefather.cn /api/essay/list/page/vo，92 页全量，Temp/essay_expand/）
-//   = 920 条 = 92 页 × 10 条/页，与目标站分页总数完全一致。
-// 数据文件 frontend/data/essay-feed.json（630KB），Server Component 用 fs 读取
-//（复用 painting-details.json 模式；Dockerfile runner 层已 COPY data）。
-// 目标站原始文章画廊保留在 EssayArticlesGallery.tsx，供后续文章详情对照使用。
+// /essay 社区交流板块 —— 页面结构/交互/样式 1:1 对齐，内容全部原创。
+// 2026-11-30：按用户指令，移除所有采集自目标站的社区帖子数据，
+//   改为 920 条原创中文讨论帖（Temp/gen_original_essay.py 生成，素材原创撰写）。
+// 服务端真分页：920 条 = 92 页 × 10 条/页。
+// 数据文件 frontend/data/essay-feed.json，Server Component 用 fs 读取。
 import fs from "fs";
 import path from "path";
 import CommunityFeed from "./CommunityFeed";
-import { FEED_POSTS, FEED_TABS, type FeedPost } from "@/lib/essayFeedData";
+import { FEED_TABS, type FeedPost } from "@/lib/essayFeedData";
 
 export const metadata = {
   title: "AI学习交流社区 - toolly，AI工具提示词大全",
@@ -18,8 +16,6 @@ export const metadata = {
 type FeedPostEx = FeedPost & { createTime: number };
 
 const PAGE_SIZE = 10;
-/** 13 + 907 = 920 = 92 页，与目标站分页总数一致 */
-const API_POSTS_LIMIT = 907;
 
 function loadApiPosts(): FeedPostEx[] {
   const raw = fs.readFileSync(path.join(process.cwd(), "data", "essay-feed.json"), "utf-8");
@@ -42,8 +38,7 @@ export default function EssayPage({
 }: {
   searchParams?: { current?: string; tab?: string };
 }) {
-  const curated = FEED_POSTS as FeedPostEx[];
-  const all: FeedPostEx[] = [...curated, ...loadApiPosts().slice(0, API_POSTS_LIMIT)];
+  const all: FeedPostEx[] = loadApiPosts();
 
   const tabParam = searchParams?.tab || "推荐";
   const activeTab = FEED_TABS.includes(tabParam) ? tabParam : "推荐";
