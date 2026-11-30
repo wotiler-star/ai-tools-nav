@@ -13,10 +13,13 @@ function colorFromName(name: string): string {
  * 紧凑版式：图标居左，右侧一列「名称 + 一行灰描述」，无热度、无标签。
  * hover 语言统一走 .hover-brand-lift / .hover-brand-title。
  */
-export default function ToolCard({ tool }: { tool: AiTool }) {
+export default function ToolCard({ tool }: { tool: AiTool & { realId?: string } }) {
+  // 2026-11-30：新增目录数据带 19 位 realId，优先用它与目标站链接对齐；
+  // 旧数据仍走 TOOL_REAL_IDS 映射，保持向后兼容。
+  const hrefId = tool.realId || TOOL_REAL_IDS[String(tool.id)] || tool.id;
   return (
     <Link
-      href={`/tool/${TOOL_REAL_IDS[String(tool.id)] || tool.id}`}
+      href={`/tool/${hrefId}`}
       className="group hover-brand-lift tool-card"
     >
       {tool.logo ? (

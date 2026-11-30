@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import fs from "fs";
+import path from "path";
 import ToolCatalog from "@/components/ToolCatalog";
 import ToolGrid from "@/components/ToolGrid";
 import type { AiTool, Category } from "@/types";
@@ -74,7 +76,19 @@ export default async function ToolListPage({
     serverFetch<Category[]>("/category/list")
   ]);
 
-  const initialTools: AiTool[] = toolRes?.records ?? [];
+  // 2026-11-30：合并目标站 API 全量目录数据（4784 条），按 14 分类补齐本站后端库的不足。
+  // 服务端读取本地 JSON，不进客户端 bundle；以 name 去重，本地数据优先。
+  let fullTools: AiTool[] = [];
+  try {
+    const raw = fs.readFileSync(path.join(process.cwd(), "data", "tools-full.json"), "utf8");
+    fullTools = JSON.parse(raw) as AiTool[];
+  } catch { /* 数据缺失则用后端数据 */ }
+  const backendTools = toolRes?.records ?? [];
+  const seen = new Set(backendTools.map((t) => t.name.trim()));
+  const initialTools: AiTool[] = [
+    ...backendTools,
+    ...fullTools.filter((t) => !seen.has((t.name || "").trim()))
+  ];
   const initialCategories: Category[] = catRes ?? [];
 
   return (
