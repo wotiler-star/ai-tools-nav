@@ -60,12 +60,17 @@ export default function ToolGrid({
 
   // 分组收敛：选中 cat 时只渲染该分类分区；keyword/tag 筛选时跳过没有任何可见卡片的分区。
   // 修复 ?cat=N 时顶部 tab 高亮正确、正文却仍列出全部分区标题+空卡片的 bug。
+  // 2026-11-30：全量 4784 条全渲染会让首屏 HTML 达 7.7MB（跨境链路极慢）。
+  // 无筛选时每组只渲染前 30 条（14 组 ≈ 420 卡，对齐目标站首屏规模）；
+  // 选中分类/搜索时显示该筛选下的全部结果。
+  const GROUP_LIMIT = 30;
+  const noFilter = activeCat === 0 && !kw && !tag;
   const groups = categories
     .filter((c) => activeCat === 0 || c.id === activeCat)
-    .map((c) => ({
-      cat: c,
-      items: tools.filter((t) => t.categoryId === c.id)
-    }))
+    .map((c) => {
+      const all = tools.filter((t) => t.categoryId === c.id);
+      return { cat: c, items: noFilter ? all.slice(0, GROUP_LIMIT) : all };
+    })
     .filter((g) => g.items.length > 0 && g.items.some(isVisible));
 
   return (
