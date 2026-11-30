@@ -221,7 +221,7 @@ function FeaturedSection() {
                   <span aria-hidden="true">{FEATURED_ICONS[i % FEATURED_ICONS.length]}</span>
                 )}
               </div>
-              <h3 className="line-clamp-1 overflow-hidden text-ellipsis p-3 text-md font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]" style={CLAMP(1)}>
+              <h3 className="overflow-hidden whitespace-nowrap text-ellipsis px-3 py-2.5 text-[15px] font-semibold text-[#1f2937] transition-colors group-hover:text-[#3874F7]">
                 {f.title}
               </h3>
             </article>
