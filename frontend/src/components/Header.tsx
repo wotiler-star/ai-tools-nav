@@ -24,6 +24,7 @@ import { api } from "@/lib/api";
 import { ToollyLogo } from "@/components/Logo";
 import { useTheme } from "@/app/theme-context";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 
 /** 顶部主导航：主导航顺序与子菜单 */
 const NAV: {
@@ -142,6 +143,7 @@ export default function Header() {
   // 右侧：主题切换 + 登录/用户（桌面与移动共用，纯原生实现，无 antd）
   const rightCluster = (
     <>
+      <LocaleSwitcher compact />
       <button
         type="button"
         className="icon-btn"
@@ -489,6 +491,9 @@ export default function Header() {
         width={280}
         styles={{ body: { padding: 12 } }}
       >
+        <div style={{ marginBottom: 12, padding: "0 4px" }}>
+          <LocaleSwitcher />
+        </div>
         {drawerNav}
       </Drawer>
 
