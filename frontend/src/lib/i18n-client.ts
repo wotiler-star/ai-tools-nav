@@ -263,7 +263,8 @@ function toEnglish(text: string): string {
     .replace(/干货和福利/g, "guides and perks")
     .replace(/可从以下平台获取！?/g, "on these platforms")
     .replace(/Search引擎/g, "Search Engine")
-    .replace(/Language翻译/g, "Language Translation");
+    .replace(/Language翻译/g, "Language Translation")
+    .replace(/多Language/g, "Multilingual ");
 }
 
 // ===== OpenCC 按需加载 =====
