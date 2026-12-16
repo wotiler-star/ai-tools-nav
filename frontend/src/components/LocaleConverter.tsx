@@ -3,8 +3,8 @@
 /**
  * 全站语言转换器（2026-12-16）。
  * 渲染 null，副作用：
- *  1. 首屏按 cookie 恢复语言（繁体需等 OpenCC 加载完）
- *  2. 监听 <html data-locale-change> 自定义事件（切换器触发）→ 还原 / 转换
+ *  1. 首屏按 URL ?lang= / cookie 恢复语言（繁体需等 OpenCC 加载完）
+ *  2. 监听 toolly:locale-change 自定义事件（切换器触发）→ 还原 / 转换 + 同步 URL + 翻译标题
  *  3. MutationObserver 处理 React 后续渲染（路由跳转、Tab 切换、搜索结果）
  *
  * 为什么要还原再转换：DOM 文本被就地改写，若直接从繁体再换英文会在繁体基础上替换，
@@ -15,10 +15,12 @@ import {
   applyLocale,
   ensureOpenCC,
   isLocale,
+  localizeText,
   observeDom,
   readLocale,
   restoreOriginals,
   writeLocale,
+  writeLocaleUrl,
   type Locale
 } from "@/lib/i18n-client";
 
@@ -28,6 +30,7 @@ declare global {
   }
 }
 
+/** 供切换器调用：写 cookie + URL，然后发包触发 DOM/标题转换 */
 export function requestLocaleChange(locale: Locale) {
   writeLocale(locale);
   window.__toollyLocale = locale;
@@ -40,6 +43,21 @@ export default function LocaleConverter() {
   useEffect(() => {
     let disposed = false;
     let observer: MutationObserver | null = null;
+    // 首屏 SSR 的原始简体标题（只记一次），切换语言时从原文翻译，避免累积漂移
+    let originalTitle = document.title;
+    let originalDescription = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content || "";
+
+    const applyHead = (locale: Locale) => {
+      document.title = localizeText(originalTitle, locale);
+      if (originalDescription) {
+        const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+        if (meta) meta.content = localizeText(originalDescription, locale);
+      }
+      // Open Graph / Twitter 标题同步（若存在）
+      document.querySelectorAll<HTMLMetaElement>('meta[property="og:title"], meta[name="twitter:title"]').forEach((m) => {
+        if (m.content === originalTitle) m.content = localizeText(originalTitle, locale);
+      });
+    };
 
     const run = async (locale: Locale) => {
       if (lock.current) return;
@@ -49,6 +67,7 @@ export default function LocaleConverter() {
         if (disposed) return;
         restoreOriginals(document.body);
         applyLocale(document.body, locale);
+        applyHead(locale);
         window.__toollyLocale = locale;
         document.documentElement.lang = locale === "zh-CN" ? "zh-CN" : locale === "zh-Hant" ? "zh-Hant" : "en";
       } finally {
@@ -62,7 +81,7 @@ export default function LocaleConverter() {
     };
     window.addEventListener("toolly:locale-change", onLocaleChange);
 
-    // 首屏恢复：等 DOM 稳定后再转换，避免与 React hydration 抢节点
+    // 首屏恢复：URL ?lang= 优先于 cookie，让分享链接直接打开对应语言
     const initial = readLocale();
     const kickoff = window.setTimeout(() => void run(initial), 120);
 
@@ -70,7 +89,17 @@ export default function LocaleConverter() {
     observer = observeDom(() => {
       const locale = window.__toollyLocale || "zh-CN";
       if (locale === "zh-CN" || lock.current) return;
+      // Next <Link> 跳转会丢掉 ?lang=（href 不含查询串），按当前语言补回，保证分享链接持续有效
+      writeLocaleUrl(locale);
       applyLocale(document.body, locale);
+      // 路由跳转后 Next 会把 <title> 重设为新页面的 SSR 简体标题：识别并更新原文后重翻
+      const currentTitle = document.title;
+      const expectedTranslated = localizeText(originalTitle, locale);
+      if (currentTitle !== expectedTranslated) {
+        // Next 刚写入了新的简体标题 → 把它作为新页面原文
+        originalTitle = currentTitle;
+        document.title = localizeText(currentTitle, locale);
+      }
     });
 
     return () => {

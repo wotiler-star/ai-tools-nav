@@ -110,7 +110,7 @@ export default function RootLayout({
             正文转换由 LocaleConverter 在 hydration 后完成，SSR HTML 保持简体（SEO / 1:1 复刻不受影响）。 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var m=document.cookie.match(/(?:^|; )toolly_locale=([^;]*)/);var l=m?decodeURIComponent(m[1]):localStorage.getItem("toolly_locale");document.documentElement.lang=l==="zh-Hant"?"zh-Hant":l==="en"?"en":"zh-CN";}catch(e){}})();`
+            __html: `(function(){try{var q=new URLSearchParams(location.search).get("lang");var m=document.cookie.match(/(?:^|; )toolly_locale=([^;]*)/);var l=q||(m?decodeURIComponent(m[1]):localStorage.getItem("toolly_locale"));document.documentElement.lang=l==="zh-Hant"?"zh-Hant":l==="en"?"en":"zh-CN";}catch(e){}})();`
           }}
         />
         <script

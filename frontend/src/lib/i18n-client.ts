@@ -18,13 +18,23 @@ export const LOCALES: { value: Locale; label: string; short: string }[] = [
 ];
 
 export const LOCALE_COOKIE = "toolly_locale";
+export const LOCALE_QUERY = "lang";
 
 export function isLocale(v: string | undefined | null): v is Locale {
   return v === "zh-CN" || v === "zh-Hant" || v === "en";
 }
 
+/** URL ?lang=zh-Hant|en|zh-CN —— 优先级最高，让分享链接直接打开对应语言 */
+export function localeFromUrl(): Locale | null {
+  if (typeof window === "undefined") return null;
+  const v = new URLSearchParams(window.location.search).get(LOCALE_QUERY);
+  return isLocale(v) ? v : null;
+}
+
 export function readLocale(): Locale {
   if (typeof document === "undefined") return "zh-CN";
+  const fromUrl = localeFromUrl();
+  if (fromUrl) return fromUrl;
   const m = document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`));
   if (m) {
     try {
@@ -39,6 +49,19 @@ export function readLocale(): Locale {
   return "zh-CN";
 }
 
+/** 同步 ?lang= 到地址栏（replaceState，不触发 Next 路由、不刷新） */
+export function writeLocaleUrl(locale: Locale) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  // 简体为默认态，从 URL 移除参数保持链接干净
+  if (locale === "zh-CN") url.searchParams.delete(LOCALE_QUERY);
+  else url.searchParams.set(LOCALE_QUERY, locale);
+  const next = url.pathname + url.search + url.hash;
+  if (next !== window.location.pathname + window.location.search + window.location.hash) {
+    window.history.replaceState(window.history.state, "", next);
+  }
+}
+
 export function writeLocale(locale: Locale) {
   if (typeof document === "undefined") return;
   document.cookie = `${LOCALE_COOKIE}=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax`;
@@ -46,6 +69,7 @@ export function writeLocale(locale: Locale) {
     localStorage.setItem(LOCALE_COOKIE, locale);
   } catch {}
   document.documentElement.lang = locale === "zh-CN" ? "zh-CN" : locale === "zh-Hant" ? "zh-Hant" : "en";
+  writeLocaleUrl(locale);
 }
 
 // ===== 英文 UI 词典（长条目在前，避免短词先命中拆坏长词） =====
@@ -239,7 +263,12 @@ EN_DICT.push(
   ["视频创作", "Video Creation"],
   ["设计", "Design"],
   ["摄影", "Photography"],
-  ["探索", "Explore"]
+  ["探索", "Explore"],
+  // 站点 title/description 的无空格写法（英文标题必须翻干净）
+  ["AI工具导航与提示词大全", "AI Tools & Prompt Library"],
+  ["AI 工具导航与提示词大全", "AI Tools & Prompt Library"],
+  ["AI工具导航", "AI Tools Directory"],
+  ["提示词大全", "Prompt Library"]
 );
 
 const EN_SORTED = [...EN_DICT].sort((a, b) => b[0].length - a[0].length);
@@ -289,6 +318,24 @@ function loadOpenCC(): Promise<boolean> {
 
 export async function ensureOpenCC(): Promise<void> {
   await loadOpenCC();
+}
+
+/** 站点标题词典（title 是独立字符串，不走 DOM 文本节点，需单独翻译） */
+const TITLE_EN: Record<string, string> = {
+  "AI工具导航与提示词大全": "AI Tools & Prompt Directory",
+  "AI 工具导航与提示词大全": "AI Tools & Prompt Directory"
+};
+
+/** 把 document.title / meta description 按目标语言转换；繁体依赖 OpenCC 已就绪 */
+export function localizeText(text: string, locale: Locale): string {
+  if (!text) return text;
+  if (locale === "zh-CN") return text;
+  if (locale === "en") {
+    let out = toEnglish(text);
+    for (const [zh, en] of Object.entries(TITLE_EN)) out = out.split(zh).join(en);
+    return out;
+  }
+  return cn2t ? cn2t(text) : text;
 }
 
 // ===== DOM 转换 =====
