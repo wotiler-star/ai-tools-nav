@@ -94,19 +94,9 @@ export default function LocaleConverter() {
     const kickoff = window.setTimeout(() => void run(initial), 120);
 
     // React 后续渲染：新节点需按当前语言再转换（原文已在 WeakMap 中的节点会被跳过重复替换）
-    let retryTimer = 0;
     observer = observeDom(() => {
       const locale = window.__toollyLocale || "zh-CN";
-      if (locale === "zh-CN") return;
-      // 首屏 run() 仍在执行（lock 忙）时，本次 DOM 变化直接丢弃会漏掉新节点
-      // （tool 页 650 卡渐进渲染时实测漏 8 处 UI 词）。延迟重试一次，不丢失变更。
-      if (lock.current) {
-        window.clearTimeout(retryTimer);
-        retryTimer = window.setTimeout(() => {
-          if (!lock.current && !disposed) applyLocale(document.body, locale);
-        }, 200);
-        return;
-      }
+      if (locale === "zh-CN" || lock.current) return;
       // Next <Link> 跳转会丢掉 ?lang=（href 不含查询串），按当前语言补回，保证分享链接持续有效
       writeLocaleUrl(locale);
       applyLocale(document.body, locale);
@@ -126,7 +116,6 @@ export default function LocaleConverter() {
     return () => {
       disposed = true;
       window.clearTimeout(kickoff);
-      window.clearTimeout(retryTimer);
       window.removeEventListener("toolly:locale-change", onLocaleChange);
       observer?.disconnect();
     };
