@@ -271,6 +271,68 @@ EN_DICT.push(
   ["提示词大全", "Prompt Library"]
 );
 
+// 2026-12-16 三轮补齐：craft 实测 6 页英文模式残留的 UI 标签/混合词。
+// 只补 UI 层（导航/分类/按钮/页脚/热词标签）；工具描述等动态正文按设计保留中文。
+EN_DICT.push(
+  // 页脚残留（「广告位 / 内容合作 / Tools收录」整句已翻，但拆开单独出现时残留）
+  ["广告位", "Ad Space"],
+  ["内容合作", "Content Partnership"],
+  ["Tools深度评测", "In-Depth Tool Reviews"],
+  ["深度评测", "In-Depth Review"],
+  ["查看深度评测", "View In-Depth Review"],
+  // skills 页分类标签
+  ["效率Tools", "Productivity Tools"],
+  ["开发运维", "DevOps"],
+  ["Business与营销", "Business & Marketing"],
+  ["测试与安全", "Testing & Security"],
+  ["文档处理", "Document Processing"],
+  ["内容与媒体", "Content & Media"],
+  ["区块链", "Blockchain"],
+  ["生活方式", "Lifestyle"],
+  ["协作与管理", "Collaboration & Management"],
+  ["Claude官方", "Official Claude"],
+  // mcp 页分类标签
+  ["云平台", "Cloud Platforms"],
+  ["知识与内容管理", "Knowledge & Content"],
+  ["自主智能体", "Autonomous Agents"],
+  ["分析与数据", "Analytics & Data"],
+  ["娱乐与媒体", "Entertainment & Media"],
+  ["生活管理", "Lifestyle"],
+  ["系统自动化", "System Automation"],
+  ["云存储", "Cloud Storage"],
+  ["版本控制", "Version Control"],
+  ["命令行Tools", "CLI Tools"],
+  ["views器自动化", "Browser Automation"],
+  // tool 页热词标签（AI + 中文 + 英文后缀的混合词）
+  ["AI小红书文案", "AI Xiaohongshu Copy"],
+  ["AI小说", "AI Fiction"],
+  ["AI论文Writing", "AI Paper Writing"],
+  ["AI图片优化修复", "AI Image Enhancement"],
+  ["AI图片背景移除", "AI Background Remover"],
+  ["AI图片插画生成", "AI Illustration Generator"],
+  ["AI编程Tools", "AI Coding Tools"],
+  ["AI开源项目", "AI Open-Source Projects"],
+  ["AI文档Tools", "AI Document Tools"],
+  ["AI思维导图", "AI Mind Maps"],
+  ["AI表格数据处理", "AI Spreadsheet Tools"],
+  ["AI会议Tools", "AI Meeting Tools"],
+  ["AI效率提升", "AI Productivity"],
+  ["AI法律助手", "AI Legal Assistant"],
+  ["AI总结摘要", "AI Summarizer"],
+  ["AIGC检测", "AIGC Detection"],
+  ["AI公文", "AI Government Docs"],
+  ["AI标书Writing", "AI Proposal Writing"],
+  ["AI论文查重", "AI Plagiarism Checker"],
+  ["降AIGC率", "Reduce AIGC Detection"],
+  ["编辑Featured", "Editor's Picks"],
+  ["Creation平台", "Creation Platform"],
+  ["Writing助手", "Writing Assistant"],
+  // 通用 UI 短词（边界保护：单字不误伤正文）
+  ["工作区", "Workspace"]
+  // 注：助手/支持/免费/面向/基于 等通用词不补——它们在工具描述正文里高频出现，
+  // 补进去会破坏「正文保留中文」的设计（用户明确要求 UI 翻译、正文不机翻）。
+);
+
 const EN_SORTED = [...EN_DICT].sort((a, b) => b[0].length - a[0].length);
 const EN_MAP = new Map(EN_SORTED);
 const EN_RE = new RegExp(EN_SORTED.map(([zh]) => zh.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -296,28 +358,23 @@ function toEnglish(text: string): string {
     .replace(/多Language/g, "Multilingual ");
 }
 
-// ===== OpenCC 按需加载 =====
-let openccPromise: Promise<boolean> | null = null;
-let cn2t: ((s: string) => string) | null = null;
+// ===== OpenCC 简繁转换（静态 import） =====
+// 2026-12-16：曾用动态 import 按需加载 1.1MB 字典，但线上切繁体时偶发 cn2t 未就绪
+// （chunk 无新请求 / 转换不生效）。改为静态 import 保证可靠；gzip 后约 300KB，
+// 且只在客户端组件 chunk 内，不影响 SSR 首屏 HTML。
+import * as OpenCC from "opencc-js/cn2t";
 
-function loadOpenCC(): Promise<boolean> {
-  if (!openccPromise) {
-    openccPromise = import("opencc-js/cn2t")
-      .then((mod) => {
-        const anyMod = mod as any;
-        const factory: any = anyMod.Converter || anyMod.default?.Converter;
-        if (typeof factory !== "function") return false;
-        // cn2t 预设内置 cn→tw；显式声明以防默认方向不同
-        cn2t = factory({ from: "cn", to: "tw" });
-        return typeof cn2t === "function";
-      })
-      .catch(() => false);
+const cn2t: ((s: string) => string) | null = (() => {
+  try {
+    const factory: any = (OpenCC as any).Converter || (OpenCC as any).default?.Converter;
+    return typeof factory === "function" ? factory({ from: "cn", to: "tw" }) : null;
+  } catch {
+    return null;
   }
-  return openccPromise;
-}
+})();
 
 export async function ensureOpenCC(): Promise<void> {
-  await loadOpenCC();
+  // 保持异步接口兼容调用方；静态导入后无需等待
 }
 
 /** 站点标题词典（title 是独立字符串，不走 DOM 文本节点，需单独翻译） */
