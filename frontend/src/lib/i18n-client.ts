@@ -158,6 +158,90 @@ const EN_DICT: [string, string][] = [
   ["语言", "Language"]
 ];
 
+// 2026-12-16 二轮补齐：全站英文模式扫描出的高频 UI 残留
+EN_DICT.push(
+  ["更多干货和福利，可从以下平台获取！", "More guides and perks on these platforms"],
+  ["更多干货和福利，可从以下平台获取", "More guides and perks on these platforms"],
+  ["商务合作 ·", "Business Cooperation ·"],
+  ["广告位 / 内容合作 / Tools收录", "Ad space / Content partnership / Tool listings"],
+  ["增值电信业务经营许可证", "Value-Added Telecommunications License"],
+  ["站长：", "Webmaster: "],
+  ["相关链接", "Related Links"],
+  ["关于本站", "About Us"],
+  ["关注我们", "Follow Us"],
+  ["隐私政策", "Privacy Policy"],
+  ["服务条款", "Terms of Service"],
+  ["联系我们", "Contact Us"],
+  ["商务合作", "Business Cooperation"],
+  ["公众号", "WeChat"],
+  ["微", "WeChat"],
+  ["抖", "Douyin"],
+  ["知", "Zhihu"],
+  ["模板", "Template"],
+  ["精选", "Featured"],
+  ["共", "Total "],
+  ["条", " items"],
+  ["第", "Page "],
+  ["页", ""],
+  ["案例", "Cases"],
+  ["收录自 prompts.chat", "Curated from prompts.chat"],
+  ["toolly 编辑部", "toolly Editorial"],
+  ["原创评测", "Original Review"],
+  ["开发Tools", "Developer Tools"],
+  ["效率Tools", "Productivity Tools"],
+  ["热门Tools", "Trending Tools"],
+  ["Tools能力", "Tool Capabilities"],
+  ["Tools收录", "Tool Listings"],
+  ["AI智能体", "AI Agents"],
+  ["AI音频音乐", "AI Audio & Music"],
+  ["AI视频创作", "AI Video"],
+  ["AI开发平台", "AI Dev Platforms"],
+  ["AI聊天对话", "AI Chatbots"],
+  ["AI商业设计", "AI Design"],
+  ["AI大模型", "AI Models"],
+  ["AI学习平台", "AI Learning"],
+  ["AI搜索引擎", "AI Search"],
+  ["AISearch引擎", "AI Search Engine"],
+  ["AI内容检测", "AI Detection"],
+  ["AILanguage翻译", "AI Language Translation"],
+  ["人像写真", "Portrait"],
+  ["人像", "Portrait"],
+  ["技术", "Technology"],
+  ["职场工作", "Work"],
+  ["数据与分析", "Data & Analytics"],
+  ["教育学习", "Education"],
+  ["研究与数据", "Research & Data"],
+  ["学习成长", "Learning"],
+  ["项目管理", "Project Management"],
+  ["知识科普", "Knowledge"],
+  ["市场营销", "Marketing"],
+  ["软件开发", "Development"],
+  ["写作", "Writing"],
+  ["角色设计", "Character Design"],
+  ["时尚人像", "Fashion Portrait"],
+  ["奇幻场景", "Fantasy Scene"],
+  ["界面增强", "UI Enhancement"],
+  ["交流", "Community"],
+  ["推荐Tutorials", "Recommended Tutorials"],
+  ["最近更新", "Recently Updated"],
+  ["本周新增", "New This Week"],
+  ["查看全文", "Read Full Article"],
+  ["看看新内容", "See what's new"],
+  ["我的Prompt", "My Prompts"],
+  ["搞定AI", "master AI"],
+  ["一句好提示，", "The right prompt, "],
+  ["研究", "Research"],
+  ["商业", "Business"],
+  ["文化", "Culture"],
+  ["健康与养生", "Health & Wellness"],
+  ["个人生活", "Personal Life"],
+  ["品牌建设", "Branding"],
+  ["视频创作", "Video Creation"],
+  ["设计", "Design"],
+  ["摄影", "Photography"],
+  ["探索", "Explore"]
+);
+
 const EN_SORTED = [...EN_DICT].sort((a, b) => b[0].length - a[0].length);
 const EN_MAP = new Map(EN_SORTED);
 const EN_RE = new RegExp(EN_SORTED.map(([zh]) => zh.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -166,10 +250,20 @@ const EN_RE = new RegExp(EN_SORTED.map(([zh]) => zh.replace(/[.*+?^${}()|[\]\\]/
 function toEnglish(text: string): string {
   if (!/[\u4e00-\u9fff]/.test(text)) return text;
   EN_RE.lastIndex = 0;
-  return text
-    .replace(EN_RE, (m) => EN_MAP.get(m) ?? m)
+  let out = text.replace(EN_RE, (m) => {
+    // 单字条目（如社媒图标「微/抖/知」）只在整节点恰好是该字时替换，避免误伤正文里的普通字
+    if (m.length === 1 && text.trim() !== m) return m;
+    return EN_MAP.get(m) ?? m;
+  });
+  out = out
     .replace(/共\s*(\d+)\s*条/g, "$1 items")
     .replace(/(\d+)\s*条/g, "$1 items");
+  // 边界保护下仍未翻的通用短词（如「More干货和福利」这种前词已替换、后段残留的场景）
+  return out
+    .replace(/干货和福利/g, "guides and perks")
+    .replace(/可从以下平台获取！?/g, "on these platforms")
+    .replace(/Search引擎/g, "Search Engine")
+    .replace(/Language翻译/g, "Language Translation");
 }
 
 // ===== OpenCC 按需加载 =====
