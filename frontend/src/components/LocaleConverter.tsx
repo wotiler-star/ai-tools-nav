@@ -44,10 +44,15 @@ export default function LocaleConverter() {
     let disposed = false;
     let observer: MutationObserver | null = null;
     // 首屏 SSR 的原始简体标题（只记一次），切换语言时从原文翻译，避免累积漂移
+    const ssrTitle = document.title;
     let originalTitle = document.title;
     let originalDescription = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content || "";
 
     const applyHead = (locale: Locale) => {
+      // 原文若被上一次译文污染（不含中文且非简体态），退回首屏 SSR 标题缓存
+      if (locale !== "zh-CN" && !/[\u4e00-\u9fff]/.test(originalTitle) && ssrTitle) {
+        originalTitle = ssrTitle;
+      }
       document.title = localizeText(originalTitle, locale);
       if (originalDescription) {
         const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
@@ -95,10 +100,13 @@ export default function LocaleConverter() {
       // 路由跳转后 Next 会把 <title> 重设为新页面的 SSR 简体标题：识别并更新原文后重翻
       const currentTitle = document.title;
       const expectedTranslated = localizeText(originalTitle, locale);
-      if (currentTitle !== expectedTranslated) {
-        // Next 刚写入了新的简体标题 → 把它作为新页面原文
+      // 仅当标题含中文（Next 重设的简体 SSR 标题）时才认作新页面原文；
+      // 已是英文译文时不动，否则切换语言会把上一语种的译文误存为原文。
+      if (currentTitle !== expectedTranslated && /[\u4e00-\u9fff]/.test(currentTitle)) {
         originalTitle = currentTitle;
         document.title = localizeText(currentTitle, locale);
+      } else if (currentTitle !== expectedTranslated) {
+        document.title = expectedTranslated;
       }
     });
 
