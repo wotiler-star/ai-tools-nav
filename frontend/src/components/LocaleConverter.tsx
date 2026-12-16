@@ -11,6 +11,7 @@
  * 词典匹配不到。先 restoreOriginals() 回到 SSR 简体原文，再按目标语言转换。
  */
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   applyLocale,
   ensureOpenCC,
@@ -37,8 +38,43 @@ export function requestLocaleChange(locale: Locale) {
   window.dispatchEvent(new CustomEvent<Locale>("toolly:locale-change", { detail: locale }));
 }
 
+/**
+ * 三语 hreflang（2026-12-16）：本站语言由客户端 ?lang= 切换，SSR 恒为简体，
+ * 无法在 layout 静态 metadata 里写死路径（会让所有子页 hreflang 指向首页）。
+ * 故按当前 pathname 动态注入 <link rel=alternate hreflang>，让 Google 把同一页的
+ * 三语变体关联起来，避免判重复内容；x-default 指向无参数简体。
+ */
+function applyHreflangForPath() {
+  if (typeof window === "undefined") return;
+  const path = window.location.pathname;
+  const origin = window.location.origin;
+  const variants: Array<[string, string]> = [
+    ["zh-CN", `${origin}${path}`],
+    ["zh-Hant", `${origin}${path}?lang=zh-Hant`],
+    ["en", `${origin}${path}?lang=en`],
+    ["x-default", `${origin}${path}`]
+  ];
+  document.querySelectorAll<HTMLLinkElement>('link[data-toolly-hreflang]').forEach((el) => el.remove());
+  const frag = document.createDocumentFragment();
+  for (const [lang, href] of variants) {
+    const link = document.createElement("link");
+    link.rel = "alternate";
+    link.hreflang = lang;
+    link.href = href;
+    link.setAttribute("data-toolly-hreflang", "1");
+    frag.appendChild(link);
+  }
+  document.head.appendChild(frag);
+}
+
 export default function LocaleConverter() {
   const lock = useRef(false);
+  const pathname = usePathname();
+
+  // 路由变化后 pathname 更新：重新注入 hreflang（三语 URL 指向新页面）
+  useEffect(() => {
+    applyHreflangForPath();
+  }, [pathname]);
 
   useEffect(() => {
     let disposed = false;
@@ -54,6 +90,7 @@ export default function LocaleConverter() {
         originalTitle = ssrTitle;
       }
       document.title = localizeText(originalTitle, locale);
+      applyHreflangForPath();
       if (originalDescription) {
         const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
         if (meta) meta.content = localizeText(originalDescription, locale);
@@ -88,6 +125,9 @@ export default function LocaleConverter() {
       if (isLocale(detail)) void run(detail);
     };
     window.addEventListener("toolly:locale-change", onLocaleChange);
+
+    // hreflang 与语言切换解耦：即使 hydration 慢/失败，也要尽早注入三语声明
+    applyHreflangForPath();
 
     // 首屏恢复：URL ?lang= 优先于 cookie，让分享链接直接打开对应语言
     const initial = readLocale();
