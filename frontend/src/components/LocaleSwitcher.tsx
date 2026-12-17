@@ -1,12 +1,14 @@
 "use client";
 
 /** 三语切换器：简体 / 繁體 / English。点击发包到 LocaleConverter；自身文案不参与 DOM 转换。 */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { usePathname } from "next/navigation";
 import { LOCALES, isLocale, readLocale, type Locale } from "@/lib/i18n-client";
 import { requestLocaleChange } from "./LocaleConverter";
 
 export default function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
   const [locale, setLocale] = useState<Locale>("zh-CN");
+  const pathname = usePathname() || "/";
 
   useEffect(() => {
     setLocale(readLocale());
@@ -18,7 +20,10 @@ export default function LocaleSwitcher({ compact = false }: { compact?: boolean 
     return () => window.removeEventListener("toolly:locale-change", onLocaleChange);
   }, []);
 
-  const change = (next: Locale) => {
+  const change = (e: MouseEvent<HTMLAnchorElement>, next: Locale) => {
+    // 允许中键 / Ctrl / Meta / Shift 新标签打开（此时走真实 href 导航，爬虫也能发现语言变体）
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
     setLocale(next);
     requestLocaleChange(next);
   };
@@ -41,12 +46,14 @@ export default function LocaleSwitcher({ compact = false }: { compact?: boolean 
     >
       {LOCALES.map((l) => {
         const active = l.value === locale;
+        // 简体为规范 URL（无 ?lang=）；繁/英用相对查询串，自动保留当前 pathname
+        const href = l.value === "zh-CN" ? pathname : `${pathname}?lang=${l.value}`;
         return (
-          <button
+          <a
             key={l.value}
-            type="button"
-            onClick={() => change(l.value)}
-            aria-pressed={active}
+            href={href}
+            onClick={(e) => change(e, l.value)}
+            aria-current={active ? "true" : undefined}
             title={l.label}
             style={{
               cursor: "pointer",
@@ -59,11 +66,12 @@ export default function LocaleSwitcher({ compact = false }: { compact?: boolean 
               padding: compact ? "5px 6px" : "6px 8px",
               borderRadius: 6,
               boxShadow: active ? "0 1px 3px rgba(0,0,0,.12)" : "none",
-              whiteSpace: "nowrap"
+              whiteSpace: "nowrap",
+              textDecoration: "none"
             }}
           >
             {compact ? l.short : l.label}
-          </button>
+          </a>
         );
       })}
     </div>
