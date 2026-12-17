@@ -333,6 +333,57 @@ EN_DICT.push(
   // 补进去会破坏「正文保留中文」的设计（用户明确要求 UI 翻译、正文不机翻）。
 );
 
+// 2026-12-17 四轮补全：修复「链式中间态 key」bug。
+// 三轮里把「工具收录/开发工具」等写成了替换后的英文混合态（Tools收录/开发Tools），
+// 但 EN_RE 是长词优先单次遍历：原文「工具收录」在「工具→Tools」替换前不匹配
+// 「Tools收录」，替换后又不会再回头匹配，导致这些 key 永远命中不到（实测残留 15x/17x）。
+// 正确做法是用原文中文作 key，长词优先天然排在「工具」之前，一次命中。
+EN_DICT.push(
+  // 页脚/导航高频 UI 词（原文中文）
+  ["工具收录", "Tool Listings"],
+  ["工具深度评测", "In-Depth Tool Reviews"],
+  ["工具能力", "Tool Capabilities"],
+  ["热门工具", "Trending Tools"],
+  ["编程工具", "Coding Tools"],
+  ["开发工具", "Developer Tools"],
+  ["效率工具", "Productivity Tools"],
+  ["命令行工具", "CLI Tools"],
+  ["工具实测", "Hands-On Reviews"],
+  // about / business / review 页 UI
+  ["联系方式", "Contact Info"],
+  ["联系页", "Contact Page"],
+  ["对比评测", "Comparison Reviews"],
+  ["项目实战", "Hands-On Projects"],
+  ["编程学习资源", "Programming Learning"],
+  ["编程学习", "Programming"],
+  ["关于", "About"],
+  ["资源", "Resources"],
+  ["链接", "Links"],
+  ["实测", "Review"],
+  // dsh-plugin 分类标签
+  ["界面增强", "UI Enhancement"],
+  ["开发运行时", "Dev Runtime"],
+  ["会话消息", "Chat Messages"],
+  ["用量计费", "Usage & Billing"],
+  ["记忆", "Memory"],
+  ["通知集成", "Notifications"],
+  ["技能包", "Skill Packs"],
+  ["主题皮肤", "Themes"],
+  ["娱乐", "Entertainment"],
+  ["安全权限", "Security & Permissions"],
+  ["视觉多模态", "Vision & Multimodal"],
+  ["模型接入", "Model Access"],
+  ["插件市场", "Plugin Market"],
+  ["网页浏览", "Web Browsing"],
+  ["远程移动端", "Remote & Mobile"],
+  ["编程", "Coding"],
+  ["办公", "Office"],
+  ["文档", "Documents"],
+  ["插件", "Plugins"],
+  ["对比", "Compare"],
+  ["全栈", "Full-Stack"]
+);
+
 const EN_SORTED = [...EN_DICT].sort((a, b) => b[0].length - a[0].length);
 const EN_MAP = new Map(EN_SORTED);
 const EN_RE = new RegExp(EN_SORTED.map(([zh]) => zh.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -348,7 +399,8 @@ function toEnglish(text: string): string {
   });
   out = out
     .replace(/共\s*(\d+)\s*条/g, "$1 items")
-    .replace(/(\d+)\s*条/g, "$1 items");
+    .replace(/(\d+)\s*条/g, "$1 items")
+    .replace(/(\d+)\s*篇/g, "$1 articles");
   // 边界保护下仍未翻的通用短词（如「More干货和福利」这种前词已替换、后段残留的场景）
   return out
     .replace(/干货和福利/g, "guides and perks")
