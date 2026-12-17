@@ -37,7 +37,9 @@ export default function ToolCatalog({
   const allTags: { label: string; catId: number }[] = GLOBAL_TAG_CLOUD.map((label) => ({ label, catId: 0 }));
 
   return (
-    <div style={{ background: "#fff", minHeight: "100vh" }}>
+    // 2026-12-07：这里原来是 minHeight:100vh，导致筛选区独占一屏、
+    // 把下面的工具网格整体顶到首屏之外（用户看到大片空白）。高度交给父容器控制。
+    <div style={{ background: "#fff" }}>
       <h1
         style={{
           position: "absolute",

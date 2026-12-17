@@ -15,6 +15,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     description: desc.slice(0, 160),
     keywords: [...item.tags, "AI绘图案例", "AI绘图提示词"].join(","),
     alternates: { canonical: `/painting/case/${item.id}` },
+    // 2026-12-06：案例图文来自对标站同批数据，属重复内容；先移出索引，
+    // 待补齐本站自有的提示词拆解与出图记录后再开放收录。
+    robots: { index: false, follow: true },
     openGraph: {
       title: `${item.title} - AI绘图案例与提示词`,
       description: desc.slice(0, 160),

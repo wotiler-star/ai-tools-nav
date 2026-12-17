@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { serverGet } from "@/lib/server-api";
 import { TOOL_NUM_IDS } from "@/lib/toolRealIds";
 import { SITE } from "@/config/site";
+import { getEditorial } from "@/lib/toolEditorial";
 import fs from "fs";
 import path from "path";
 
@@ -14,7 +15,9 @@ async function getToolSEO(routeId: string): Promise<ToolSEO | null> {
       const arr = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "tools-full.json"), "utf8")) as
         Array<{ realId?: string; name: string; description: string; tags: string[]; logo: string }>;
       const hit = arr.find((t) => t.realId === routeId);
-      if (hit) return { name: hit.name, description: hit.description, tags: hit.tags, logo: hit.logo };
+      // 标记来源：这批 4784 条目录是对标站同批数据，只有一句话简介，属重复/薄内容，
+      // 由 generateMetadata 统一 noindex；本站后端维护的 589 条不受影响。
+      if (hit) return { name: hit.name, description: hit.description, tags: hit.tags, logo: hit.logo, cloned: true };
     } catch { /* 数据缺失则兜底 */ }
   }
   return null;
@@ -32,6 +35,8 @@ interface ToolSEO {
   tags?: string[];
   logo?: string;
   website?: string;
+  /** true = 来自对标站同批目录（tools-full.json），非本站维护 */
+  cloned?: boolean;
 }
 
 export async function generateMetadata({
@@ -48,14 +53,21 @@ export async function generateMetadata({
   }
   const desc = `${tool.name}——${tool.description || ""} 功能、特点与使用方式，尽在 ${SITE.name}。`;
   const slug = params.id; // 对外 URL 保持目标站 19 位 id（可对照），数字 id 也原样保留
+  // 有本站原创解读时，用解读摘要做 description：信息量更大，也更适合被搜索摘要引用
+  const editorial = getEditorial(resolveId(params.id));
+  const finalDesc = editorial ? `${tool.name}：${editorial.summary}`.slice(0, 160) : desc;
   return {
-    title: tool.name,
-    description: desc,
+    title: editorial ? `${tool.name}怎么用？功能、成本与替代方案` : tool.name,
+    description: finalDesc,
     keywords: [tool.name, ...(tool.tags || []), "AI工具", SITE.name],
     alternates: { canonical: `/tool/${slug}` },
+    // 2026-12-06：对标站同批克隆来的目录页先移出索引，避免「复制内容/低价值内容」；
+    // 页面仍可正常访问与站内跳转，等补上本站原创简介后把 cloned 标记去掉即可恢复。
+    // 2026-12-07：已补本站原创解读的页面即使来自克隆目录也恢复收录。
+    ...(tool.cloned && !editorial ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `${tool.name}｜${SITE.name}`,
-      description: desc,
+      description: finalDesc,
       url: `/tool/${slug}`,
       type: "article"
     }
@@ -71,6 +83,7 @@ export default async function ToolDetailLayout({
 }) {
   const tool = await getToolSEO(params.id);
   const slug = params.id;
+  const editorial = getEditorial(resolveId(params.id));
   const jsonLd =
     tool && tool.name
       ? {
@@ -87,12 +100,41 @@ export default async function ToolDetailLayout({
             {
               "@type": "SoftwareApplication",
               name: tool.name,
-              description: tool.description || "",
+              description: editorial?.summary || tool.description || "",
               applicationCategory: "AIApplication",
               url: `https://${SITE.domain}/tool/${slug}`,
               ...(tool.logo ? { image: tool.logo } : {}),
               ...(tool.website ? { sameAs: tool.website } : {})
-            }
+            },
+            // 有原创解读时补 Article + FAQPage：前者标注内容来源与更新时间，
+            // 后者让问答有机会直接出现在搜索结果里。
+            ...(editorial
+              ? [
+                  {
+                    "@type": "Article",
+                    headline: `${tool.name}深度解读`,
+                    description: editorial.summary,
+                    dateModified: editorial.updated,
+                    datePublished: editorial.updated,
+                    inLanguage: "zh-CN",
+                    mainEntityOfPage: `https://${SITE.domain}/tool/${slug}`,
+                    author: { "@type": "Organization", name: SITE.name },
+                    publisher: {
+                      "@type": "Organization",
+                      name: SITE.name,
+                      logo: { "@type": "ImageObject", url: `https://${SITE.domain}/icon.svg` }
+                    }
+                  },
+                  {
+                    "@type": "FAQPage",
+                    mainEntity: editorial.faq.map((f) => ({
+                      "@type": "Question",
+                      name: f.q,
+                      acceptedAnswer: { "@type": "Answer", text: f.a }
+                    }))
+                  }
+                ]
+              : [])
           ]
         }
       : null;

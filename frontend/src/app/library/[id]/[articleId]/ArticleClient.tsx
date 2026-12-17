@@ -15,6 +15,7 @@ import {
   UserOutlined
 } from "@ant-design/icons";
 import MarkdownIt from "markdown-it";
+import { GrowthBar } from "@/components/GrowthPanel";
 import { api, swrFetcher } from "@/lib/api";
 import { AiArticle, AiColumn, AiComment, BaseResponse } from "@/types";
 import { useAppStore } from "@/store/useAppStore";
@@ -42,10 +43,25 @@ const MD_STYLE = `
 .ainav-md img { max-width: 100%; border-radius: 8px; }
 `;
 
+/** 服务端注入的最小文章结构（比 AiArticle 宽松，避免 id 类型不一致） */
+type ArticleSeed = {
+  id?: string | number;
+  title?: string;
+  columnId?: string | number;
+  content?: string;
+  createTime?: string;
+  viewNum?: number;
+  likeNum?: number;
+  collectNum?: number;
+};
+
 export function ArticleClient({
-  params
+  params,
+  initialArticle
 }: {
   params: { id: string; articleId: string };
+  /** 服务端直出的文章数据：保证首屏与爬虫可见，避免客户端取数失败时页面只剩骨架 */
+  initialArticle?: ArticleSeed | null;
 }) {
   const columnId = Number(params.id);
   const articleId = Number(params.articleId);
@@ -60,7 +76,8 @@ export function ArticleClient({
   );
   const { data: artData, isLoading } = useSWR<{ data: AiArticle }>(
     `/ai_column/article/get/${articleId}`,
-    swrFetcher
+    swrFetcher,
+    { fallbackData: initialArticle ? { data: initialArticle as AiArticle } : undefined }
   );
   const article = artData?.data;
   const col = colData?.data;
@@ -238,6 +255,9 @@ export function ArticleClient({
         ) : (
           <Empty description="正文内容建设中" />
         )}
+
+        {/* 私域承接：读完正文后的转化位，对齐目标站在长文末尾做公众号导流的做法 */}
+        <GrowthBar title="这篇对你有用？后面还有更多" />
 
         {/* 底部操作 */}
         <div

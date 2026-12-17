@@ -49,6 +49,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     description: desc.slice(0, 160),
     keywords: [...item.tags, "AI绘图提示词", "AI绘图模板"].join(","),
     alternates: { canonical: `/painting/template/${item.id}` },
+    // 2026-12-06：模板与案例同源，属重复内容，先不进入索引（见 case/[id] 说明）
+    robots: { index: false, follow: true },
     openGraph: {
       title: `${item.title} - AI绘图提示词模板`,
       description: desc.slice(0, 160),

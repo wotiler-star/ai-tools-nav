@@ -15,6 +15,9 @@ import { swrFetcher } from "@/lib/api";
 import { DetailSkeleton } from "@/components/Loading";
 import { useToast, Toast } from "@/components/Toast";
 import ToolCard from "@/components/ToolCard";
+import ToolEditorialBlock from "@/components/ToolEditorialBlock";
+import { GrowthBar } from "@/components/GrowthPanel";
+import { getEditorial } from "@/lib/toolEditorial";
 import FavoriteButton from "@/components/FavoriteButton";
 import { addRecent } from "@/lib/recentTools";
 import { CATEGORIES } from "@/lib/mockData";
@@ -74,6 +77,7 @@ export default function ToolDetailView({
   }
 
   const tool = data.data;
+  const editorial = getEditorial(tool.id);
   const catName =
     CATEGORIES.find((c) => c.id === tool.categoryId)?.name ?? "AI 工具";
 
@@ -269,6 +273,12 @@ export default function ToolDetailView({
           ))}
         </div>
       </div>
+
+      {/* 本站原创解读：只对已补内容的工具渲染，未补的保持原样，不生成模板化填充 */}
+      {editorial && <ToolEditorialBlock data={editorial} />}
+
+      {/* 私域承接：对齐目标站在内容页末尾做公众号/小助手导流的做法 */}
+      <GrowthBar title={`想第一时间知道 ${tool.name} 的更新与替代品？`} />
 
       {tool.related?.length > 0 && (
         <div style={{ marginTop: 32 }}>

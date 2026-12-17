@@ -71,7 +71,7 @@ export default async function Page({
       : null;
   return (
     <>
-      <ArticleClient params={params} />
+      <ArticleClient params={params} initialArticle={art} />
       {jsonLd && (
         <script
           type="application/ld+json"

@@ -1,37 +1,9 @@
-import { SITE } from "@/config/site";
-
 /**
- * /sitemap_index.xml —— 标准 sitemap 索引（2026-12-01）
+ * /sitemap_index.xml —— GSC 已提交的旧路径，保持可抓取（2026-12-03）
  *
- * 背景：用户访问 https://toolly.cc/sitemap_index.xml 返回 404。
- * 不少 SEO 教程/工具默认提交 sitemap_index.xml，缺这个路径会被判「站点地图不存在」。
- *
- * 这里按 sitemaps.org 规范输出 <sitemapindex>，只引用主 sitemap.xml
- * （其内部已是 1113 条完整 URL）。不重复引用 sitemap2.xml，避免同一批 URL
- * 被 Google 抓两遍、浪费抓取配额。
- *
- * 必须运行时动态：lastmod 取当天，且与主 sitemap 保持同一发布口径。
+ * 与 /sitemap.xml 输出同一份标准 sitemapindex，列出全部小分片。
+ * 三条已提交路径（sitemap.xml / sitemap_index.xml / sitemap2.xml）
+ * 现在都返回同样的轻量索引，重试即可正常解析。
  */
+export { GET } from "../sitemap.xml/route";
 export const dynamic = "force-dynamic";
-
-export async function GET() {
-  const base = `https://${SITE.domain}`;
-  const lastmod = new Date().toISOString().slice(0, 10);
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>${base}/sitemap.xml</loc>
-    <lastmod>${lastmod}</lastmod>
-  </sitemap>
-</sitemapindex>`;
-
-  return new Response(xml, {
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      // 显式长度，避免跨境慢链路下抓取器无法判断响应完整性（同 sitemap.xml 的处理）
-      "Content-Length": String(Buffer.byteLength(xml, "utf8")),
-      "Cache-Control": "public, max-age=0, s-maxage=3600"
-    }
-  });
-}

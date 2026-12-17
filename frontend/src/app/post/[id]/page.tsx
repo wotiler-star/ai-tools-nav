@@ -33,6 +33,8 @@ export async function generateMetadata({
     title: { absolute: `${post.title}｜${SITE.name}` },
     description: summary,
     alternates: { canonical: `/post/${params.id}` },
+    // 2026-12-06：帖子正文来自对标站同批数据，属重复内容，先移出索引
+    robots: { index: false, follow: true },
     openGraph: {
       title: `${post.title}｜${SITE.name}`,
       description: summary,

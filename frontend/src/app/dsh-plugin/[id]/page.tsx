@@ -39,7 +39,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   return {
     title: `${d.title} - DeepSeek Harness 插件｜${SITE.name}`,
     description: d.desc.slice(0, 160),
-    alternates: { canonical: `/dsh-plugin/${params.id}` }
+    alternates: { canonical: `/dsh-plugin/${params.id}` },
+    // 2026-12-06：插件正文为对标站同批文档，属重复内容，先移出索引
+    robots: { index: false, follow: true }
   };
 }
 

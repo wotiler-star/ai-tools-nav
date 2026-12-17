@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import ToolCatalog from "@/components/ToolCatalog";
 import ToolGrid from "@/components/ToolGrid";
+import { EDITORIAL_COUNT } from "@/lib/toolEditorial";
 import type { AiTool, Category } from "@/types";
 
 export const metadata: Metadata = {
@@ -101,6 +102,31 @@ export default async function ToolListPage({
       />
       {/* ToolGrid 必须是 server 直出元素，不能作为 client 组件 ToolCatalog 的 children，
           否则整棵卡片子树进 RSC flight，Googlebot/SSR 看不到正文（实测 650 卡 DOM=0） */}
+      {/* 原创内容入口：把用户和爬虫引到深度评测聚合页，强化内链与内容枢纽 */}
+      <div style={{ maxWidth: 1400, width: "100%", margin: "0 auto", padding: "4px 16px 0" }}>
+        <a
+          href="/tool/picks"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+            padding: "12px 16px",
+            borderRadius: 10,
+            background: "var(--brand-tint)",
+            border: "1px solid rgba(56,116,247,0.18)",
+            textDecoration: "none"
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 700, color: "#3874f7" }}>编辑精选</span>
+          <span style={{ fontSize: 13.5, color: "var(--text-2)" }}>
+            {EDITORIAL_COUNT} 款主流 AI 工具的能力边界、上手成本与替代方案，逐条写清楚了
+          </span>
+          <span style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: "#3874f7" }}>
+            查看深度评测 →
+          </span>
+        </a>
+      </div>
       <div style={{ padding: "16px 0 60px" }}>
         <div style={{ maxWidth: 1400, width: "100%", margin: "0 auto" }}>
           <ToolGrid

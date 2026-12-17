@@ -14,9 +14,11 @@ import {
   HOME_ORIGINAL_TUTORIALS
 } from "@/lib/mockData";
 import { ORIGINAL_NEWS } from "@/lib/originalNews";
+import { REVIEWS } from "@/lib/reviews";
 import { PAINTING_GALLERY } from "@/lib/paintingGallery";
 import type { NewsItem, AiPost, AiTool, AiPrompt, Category, HomePrompt, FeaturedItem } from "@/types";
 import { SITE } from "@/config/site";
+import { GrowthPanel } from "@/components/GrowthPanel";
 
 const BRAND = "#3874F7";
 const HEAD_CLS = "text-[24px] font-semibold text-[#1f2937]";
@@ -370,29 +372,9 @@ function LearnSection() {
 }
 /** 小助手 + 社媒挂件（页面右侧栏） */
 function AssistantSection() {
-  return (
-    <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
-      <div
-        className="mx-auto flex h-32 w-32 items-center justify-center rounded-xl text-5xl"
-        style={{ background: "var(--qr-bg)" }}
-      >
-        📱
-      </div>
-      <h3 className="mt-3 text-sm font-semibold text-gray-900">扫码添加小助手</h3>
-      <div className="mt-1 text-xs leading-relaxed text-gray-400">
-        免费领AI大模型应用学习路线，保姆级写简历指南
-      </div>
-      <div className="mt-4 border-t border-gray-100 pt-4 text-xs text-gray-500">
-        更多干货和福利，可从以下平台获取！
-      </div>
-      <div className="mt-2 flex flex-col items-center gap-1 text-sm text-[#374151]">
-        <span className="cursor-pointer hover:text-[#3874F7]">公众号</span>
-        <span className="cursor-pointer hover:text-[#3874F7]">官方抖音</span>
-        <span className="cursor-pointer hover:text-[#3874F7]">知乎主页</span>
-        <span className="cursor-pointer hover:text-[#3874F7]">B站主页</span>
-      </div>
-    </div>
-  );
+  // 2026-12-07：对齐目标站变现链路——公众号/小助手私域承接 + 平台矩阵 + 商务合作入口。
+  // 二维码与平台链接集中在 src/config/monetization.ts，换真实账号不用改组件。
+  return <GrowthPanel />;
 }
 
 /** AI 提示词：24px 文字 tab + 6 张绘图卡（模板角标 + 封面 + h3 + tags） */
@@ -608,6 +590,40 @@ function HotArticlesSection({
   );
 }
 
+/** 本站原创评测：全宽三卡，直接展示编辑实际使用后写的内容（AdSense 审核最看重这类原创信号） */
+function OriginalReviewSection() {
+  const latest = [...REVIEWS].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  if (!latest.length) return null;
+  return (
+    <section>
+      <SectionBar title="本站原创评测" moreHref="/review" moreLabel="全部评测" />
+      <p className="-mt-3 mb-4 text-sm text-gray-500">
+        编辑实际使用后撰写，写清测试方法、可复现步骤与踩坑记录，不接受付费排名。
+      </p>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {latest.map((r) => (
+          <Link
+            key={r.slug}
+            href={`/review/${r.slug}`}
+            className="group flex flex-col rounded-xl bg-white p-5 shadow-sm transition hover:shadow-md"
+          >
+            <div className="mb-2 flex items-center gap-2 text-xs">
+              <span className="rounded bg-[#eaf1fe] px-2 py-0.5 font-medium text-[#3874F7]">{r.type}</span>
+              <span className="text-gray-400">{r.date}</span>
+            </div>
+            <h3 className="m-0 text-base font-semibold leading-snug text-gray-900 group-hover:text-[#3874F7]">
+              {r.title}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-gray-500" style={CLAMP(3)}>
+              {r.summary}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * 首页内容（Server Component，动态渲染）。
  * 2026-11-29 1:1 对齐目标站 11 月改版后结构：
@@ -743,6 +759,9 @@ export default async function HomeMagazine() {
             <AssistantSection />
           </aside>
         </div>
+
+        {/* 原创内容区：独立于目标站结构，用于体现本站自有内容 */}
+        <OriginalReviewSection />
       </div>
 
       {/* 唯一的客户端水合组件：接管所有 [data-tabs] 的切换行为 */}
