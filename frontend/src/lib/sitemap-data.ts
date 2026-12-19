@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { SITE } from "@/config/site";
 import { AI_NEWS } from "@/lib/mockData";
 import { REVIEWS } from "@/lib/reviews";
@@ -37,10 +39,37 @@ export interface SitemapData {
   today: string;
 }
 
-interface AiPostLite {
-  id?: string | number;
-  status?: number;
-  createTime?: string;
+/**
+ * 2026-12-19：/essay 详情页数据源是本地原创社区帖 data/essay-community-posts.json
+ * （19 位 id，920 条）；此前 essay 分片却拿后端 /ai_post/list/page 的数字 id
+ * 拼 /essay/17 这类 URL，与详情页数据源不一致——那些 URL 全是空壳软 404
+ * （现改真 404），等于 sitemap 里 25 条失效链接、真实 920 篇原创帖全没进 sitemap。
+ * 改为直接读取本地社区帖（与详情页同一数据源），lastmod 用 createTime。
+ */
+interface EssayLocalPost {
+  id?: string;
+  createTime?: number | string;
+}
+
+function loadEssayPosts(): Array<{ id: string; lastmod: string | null }> {
+  try {
+    const file = path.join(process.cwd(), "data", "essay-community-posts.json");
+    const map = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, EssayLocalPost>;
+    const out: Array<{ id: string; lastmod: string | null }> = [];
+    for (const [key, p] of Object.entries(map)) {
+      const id = String(p.id || key);
+      if (!id) continue;
+      let lastmod: string | null = null;
+      if (p.createTime !== undefined && p.createTime !== null) {
+        const d = new Date(p.createTime);
+        if (!Number.isNaN(d.getTime())) lastmod = d.toISOString().slice(0, 10);
+      }
+      out.push({ id, lastmod });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 /** AiTool 的 sitemap 轻量视图：只用真实更新时间，避免全站每天伪刷新 lastmod */
@@ -155,12 +184,11 @@ async function build(): Promise<SitemapData> {
   ];
 
   // 5 个数据源并行，总耗时 ≈ 最慢单源
-  const [tools, columns, articles, catRes, posts] = await Promise.all([
+  const [tools, columns, articles, catRes] = await Promise.all([
     fetchAll<AiToolLite>("/ai_tool/list/page"),
     fetchAll<AiColumn>("/ai_column/list"),
     fetchAll<AiArticle>("/ai_column/article/list"),
-    getJSON<{ code: number; data: Category[] }>("/category/list", {}),
-    fetchAll<AiPostLite>("/ai_post/list/page")
+    getJSON<{ code: number; data: Category[] }>("/category/list", {})
   ]);
 
   const pages: SitemapEntry[] = [];
@@ -215,9 +243,8 @@ async function build(): Promise<SitemapData> {
   }
 
   const essayEntries: SitemapEntry[] = [];
-  for (const p of posts) {
-    if (p.status !== undefined && p.status !== 1) continue;
-    const e = toEntry(base, `/essay/${p.id}`, p.createTime ? String(p.createTime).slice(0, 10) : today);
+  for (const p of loadEssayPosts()) {
+    const e = toEntry(base, `/essay/${p.id}`, p.lastmod || today);
     if (e) essayEntries.push(e);
   }
 
@@ -234,8 +261,12 @@ async function build(): Promise<SitemapData> {
     groups[name] = part;
     order.push(name);
   });
-  groups.essay = essayEntries;
-  order.push("essay");
+  // 920 条原创帖按 200/片拆分（与 tools/library 同样每片 <20KB，防跨境截断）
+  chunk(essayEntries, CHUNK_SIZE).forEach((part, i) => {
+    const name = `essay-${i + 1}`;
+    groups[name] = part;
+    order.push(name);
+  });
 
   return { order, groups, today };
 }
