@@ -695,7 +695,10 @@ export default async function HomeMagazine() {
       title: p.title,
       tags: cat ? [cat] : [],
       kind: "text" as const,
-      cover: p.cover || PROMPT_COVERS[i % PROMPT_COVERS.length]
+      cover: p.cover || PROMPT_COVERS[i % PROMPT_COVERS.length],
+      // 2026-12-19：文字提示词没有独立详情页，此前 href 缺省回退 /painting/case/{promptId}
+      // 生成 /painting/case/1..8 等 404 链接（首页实测 8 条死链）
+      href: "/prompt"
     }));
   const homePrompts: HomePrompt[] = [...drawCards, ...textCards];
 

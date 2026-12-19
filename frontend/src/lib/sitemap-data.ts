@@ -3,6 +3,7 @@ import path from "path";
 import { SITE } from "@/config/site";
 import { AI_NEWS } from "@/lib/mockData";
 import { REVIEWS } from "@/lib/reviews";
+import { ORIGINAL_NEWS, loadOriginalNewsJson } from "@/lib/originalNews";
 import type { AiArticle, AiColumn, AiTool, BaseResponsePage, Category } from "@/types";
 
 /**
@@ -248,6 +249,14 @@ async function build(): Promise<SitemapData> {
     if (e) essayEntries.push(e);
   }
 
+  // 2026-12-19：220 篇原创新闻（/news 列表 9001-9020 精选 + 9201-9400 行业观察）
+  // 详情页已可解析，补入 sitemap（此前 sitemap 只有 AI_NEWS 20 条，原创 220 篇全缺席）
+  const newsEntries: SitemapEntry[] = [];
+  for (const n of [...ORIGINAL_NEWS, ...loadOriginalNewsJson()]) {
+    const e = toEntry(base, `/news/${n.id}`, n.createTime ? String(n.createTime).slice(0, 10) : today);
+    if (e) newsEntries.push(e);
+  }
+
   const groups: Record<string, SitemapEntry[]> = { pages };
   const order: string[] = ["pages"];
 
@@ -264,6 +273,11 @@ async function build(): Promise<SitemapData> {
   // 920 条原创帖按 200/片拆分（与 tools/library 同样每片 <20KB，防跨境截断）
   chunk(essayEntries, CHUNK_SIZE).forEach((part, i) => {
     const name = `essay-${i + 1}`;
+    groups[name] = part;
+    order.push(name);
+  });
+  chunk(newsEntries, CHUNK_SIZE).forEach((part, i) => {
+    const name = `news-${i + 1}`;
     groups[name] = part;
     order.push(name);
   });

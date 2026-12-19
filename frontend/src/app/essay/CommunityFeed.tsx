@@ -255,7 +255,7 @@ export default function CommunityFeed({
           {/* 顶部操作 + 发帖框 */}
           <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
             <button type="button" style={{ background: BLUE, color: "#fff", border: 0, borderRadius: 6, width: 74, height: 32, fontSize: 14, cursor: "pointer" }}>随便聊</button>
-            <Link href="/essay/add" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#fff", color: "#000000e0", border: "1px solid #d9d9d9", borderRadius: 6, width: 74, height: 32, fontSize: 14, textDecoration: "none" }}>写文章</Link>
+            <button type="button" style={{ background: "#fff", color: "#000000e0", border: "1px solid #d9d9d9", borderRadius: 6, width: 74, height: 32, fontSize: 14, cursor: "pointer" }}>写文章</button>
           </div>
           <div style={{ background: "#fff", borderRadius: 8, padding: "16px 16px 12px", marginBottom: 16 }}>
             <textarea value={draft} onChange={e => setDraft(e.target.value)}

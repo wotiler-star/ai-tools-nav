@@ -1,34 +1,13 @@
 import NewsFeed from "@/components/NewsFeed";
 import Link from "next/link";
-import { AI_TOOLS, AI_POSTS } from "@/lib/mockData";
-import { ORIGINAL_NEWS } from "@/lib/originalNews";
+import { ORIGINAL_NEWS, loadOriginalNewsJson } from "@/lib/originalNews";
+import { serverGet } from "@/lib/server-api";
 import type { NewsItem, AiTool, AiPost } from "@/types";
-import fs from "fs";
-import path from "path";
 
 // 动态渲染：内容全部原创（20 条精选 + 200 条行业观察），服务端分页。
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
-
-/** 读取原创资讯 JSON（220 条，不进客户端 bundle） */
-function loadOriginalNews(): NewsItem[] {
-  try {
-    const raw = fs.readFileSync(path.join(process.cwd(), "data", "news-original.json"), "utf8");
-    const rows = JSON.parse(raw) as Array<[string, string, string, number]>;
-    return rows.map(([title, summary, createTime, viewNum], i) => ({
-      id: 9201 + i,
-      rank: 9001 + i,
-      title,
-      summary,
-      content: summary,
-      createTime,
-      source: "toolly 编辑部",
-      viewNum,
-      hot: false
-    }));
-  } catch { return []; }
-}
 
 /**
  * AI 资讯列表 —— 页面结构/交互/样式对齐目标站，内容 100% 原创。
@@ -40,12 +19,18 @@ export default async function NewsPage({
   searchParams?: { current?: string };
 }) {
   const current = Math.max(1, Number(searchParams?.current) || 1);
-  const all: NewsItem[] = [...ORIGINAL_NEWS, ...loadOriginalNews()];
+  const all: NewsItem[] = [...ORIGINAL_NEWS, ...loadOriginalNewsJson()];
   const totalPages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const safePage = Math.min(current, totalPages);
   const news = all.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const tools: AiTool[] = AI_TOOLS;
-  const posts: AiPost[] = AI_POSTS;
+  // 2026-12-19：侧栏热门工具/热门文章改用后端真实数据（此前用 mock AI_TOOLS/AI_POSTS 的旧 id，
+  // /tool/1、/post/1 等全部 404）。后端工具 589 条、帖子 17+ 均为有效详情页。
+  const [toolRes, postRes] = await Promise.all([
+    serverGet<{ records: AiTool[] }>("/ai_tool/list/page", { current: 1, pageSize: 50 }),
+    serverGet<{ records: AiPost[] }>("/ai_post/list/page", { current: 1, pageSize: 50 })
+  ]);
+  const tools: AiTool[] = toolRes?.records ?? [];
+  const posts: AiPost[] = postRes?.records ?? [];
 
   const pageHref = (p: number) => (p <= 1 ? "/news" : `/news?current=${p}`);
 

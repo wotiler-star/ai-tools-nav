@@ -4,6 +4,7 @@ import { cache } from "react";
 import { serverFetch, type PageResult } from "@/lib/serverApi";
 import { SITE } from "@/config/site";
 import type { NewsItem } from "@/types";
+import { ORIGINAL_NEWS, loadOriginalNewsJson } from "@/lib/originalNews";
 import NewsDetail from "./NewsDetail";
 
 interface Props {
@@ -33,13 +34,33 @@ function norm(raw: any, i: number): NewsItem {
   };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+/**
+ * 2026-12-19：解析顺序 = 后端 /ai_news/list/page → ORIGINAL_NEWS(9001-9020)
+ * → news-original.json(9201-9400)。/news 列表卡片链接的是原创 id，此前详情页
+ * 只读后端 50 条，导致 220 张原创资讯卡片点开全部 404。
+ */
+async function findNews(id: number): Promise<{ item: NewsItem; related: NewsItem[] } | null> {
   const records = await getNews();
-  const idx = records.findIndex((r) => r.id === Number(params.id));
-  if (idx < 0) {
-    return { title: "资讯不存在", description: SITE.description };
+  const idx = records.findIndex((r) => r.id === id);
+  if (idx >= 0) {
+    const item = norm(records[idx], idx);
+    const related: NewsItem[] = records
+      .filter((_, i) => i !== idx)
+      .slice(0, 5)
+      .map((r, i) => norm(r, i));
+    return { item, related };
   }
-  const item = norm(records[idx], idx);
+  const originals = [...ORIGINAL_NEWS, ...loadOriginalNewsJson()];
+  const hit = originals.find((n) => n.id === id);
+  if (!hit) return null;
+  const related = originals.filter((n) => n.id !== id).slice(0, 5);
+  return { item: hit, related };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const found = await findNews(Number(params.id));
+  if (!found) notFound();
+  const item = found.item;
   const source = item.source || SITE.name;
   const desc = `AI 行业动态：${item.title}。来源 ${source}，${SITE.name} 为你持续追踪最新 AI 资讯。`;
   return {
@@ -56,14 +77,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Page({ params }: Props) {
-  const records = await getNews();
-  const idx = records.findIndex((r) => r.id === Number(params.id));
-  if (idx < 0) notFound();
-  const item = norm(records[idx], idx);
-  const related: NewsItem[] = records
-    .filter((_, i) => i !== idx)
-    .slice(0, 5)
-    .map((r, i) => norm(r, i));
+  const found = await findNews(Number(params.id));
+  if (!found) notFound();
+  const { item, related } = found;
 
   const source = item.source || SITE.name;
   const jsonLd = {

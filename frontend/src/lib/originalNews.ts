@@ -3,6 +3,8 @@
  * 按目标站 ai.codefather.cn/news 的形态原创撰写：20 条行业观察，每条标题独立、摘要约 150-200 字，
  * 分布在最近 4 天，供 /news 时间线展示。内容原创，不复制目标站原文、不编造具体公司事件。
  */
+import fs from "fs";
+import path from "path";
 import type { NewsItem } from "@/types";
 
 const RAW: Array<[string, string, string, number]> = [
@@ -40,3 +42,32 @@ export const ORIGINAL_NEWS: NewsItem[] = RAW.map(([title, summary, createTime, v
   viewNum,
   hot: i < 3
 }));
+
+/**
+ * 200 条原创行业观察（data/news-original.json，id 9201+）。
+ * 2026-12-19：/news 列表与 /news/[id] 详情共用同一份映射，保证列表卡片链接可解析；
+ * 此前 /news/[id] 只读后端 /ai_news/list/page，导致 9001-9400 的 220 张卡片全部 404。
+ */
+let jsonCache: NewsItem[] | null = null;
+export function loadOriginalNewsJson(): NewsItem[] {
+  if (jsonCache) return jsonCache;
+  try {
+    const raw = fs.readFileSync(path.join(process.cwd(), "data", "news-original.json"), "utf8");
+    const rows = JSON.parse(raw) as Array<[string, string, string, number]>;
+    jsonCache = rows.map(([title, summary, createTime, viewNum], i) => ({
+      id: 9201 + i,
+      rank: 9001 + i,
+      title,
+      summary,
+      content: summary,
+      createTime,
+      source: "toolly 编辑部",
+      viewNum,
+      hot: false
+    }));
+    return jsonCache;
+  } catch {
+    jsonCache = [];
+    return jsonCache;
+  }
+}
