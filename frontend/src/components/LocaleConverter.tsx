@@ -13,12 +13,14 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
+  applyAttributes,
   applyLocale,
   ensureOpenCC,
   isLocale,
   localizeText,
   observeDom,
   readLocale,
+  restoreAttributes,
   restoreOriginals,
   writeLocale,
   writeLocaleUrl,
@@ -111,7 +113,9 @@ export default function LocaleConverter() {
       lock.current = true;
       try {
         restoreOriginals(document.body);
+        restoreAttributes(document.body);
         applyLocale(document.body, locale);
+        applyAttributes(document.body, locale);
         applyHead(locale);
         window.__toollyLocale = locale;
         document.documentElement.lang = locale === "zh-CN" ? "zh-CN" : locale === "zh-Hant" ? "zh-Hant" : "en";
@@ -140,6 +144,7 @@ export default function LocaleConverter() {
       // Next <Link> 跳转会丢掉 ?lang=（href 不含查询串），按当前语言补回，保证分享链接持续有效
       writeLocaleUrl(locale);
       applyLocale(document.body, locale);
+      applyAttributes(document.body, locale);
       // 路由跳转后 Next 会把 <title> 重设为新页面的 SSR 简体标题：识别并更新原文后重翻
       const currentTitle = document.title;
       const expectedTranslated = localizeText(originalTitle, locale);

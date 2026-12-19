@@ -381,7 +381,15 @@ EN_DICT.push(
   ["文档", "Documents"],
   ["插件", "Plugins"],
   ["对比", "Compare"],
-  ["全栈", "Full-Stack"]
+  ["全栈", "Full-Stack"],
+  // 五轮：UI 属性（placeholder / aria-label / title）专用词条，2026-12-19
+  ["搜索 prompt", "Search prompts"],
+  ["切换明暗主题", "Toggle light/dark theme"],
+  ["工具大类", "Tool categories"],
+  ["工具分类导航", "Tool category navigation"],
+  ["回到顶部", "Back to top"],
+  ["toolly 首页", "toolly home"],
+  ["在「AI工具」中搜索", "Search in AI Tools"]
 );
 
 const EN_SORTED = [...EN_DICT].sort((a, b) => b[0].length - a[0].length);
@@ -494,6 +502,67 @@ export function restoreOriginals(root: ParentNode): void {
     const t = n as Text;
     const original = originals.get(t);
     if (original !== undefined && t.nodeValue !== original) t.nodeValue = original;
+  }
+}
+
+// ===== 元素属性转换（2026-12-19）=====
+// 此前只转换 Text 节点，placeholder / aria-label / title / alt 仍是简体：
+// 搜索框提示、悬浮提示、无障碍标签、图片说明在英文/繁体模式下全是中文，体验割裂。
+// 规则：
+//  - placeholder / aria-label / title：UI 文案，英文走完整词典、繁体走 OpenCC
+//  - alt：多为工具名/文章标题（正文），英文保留中文；繁体仍转（与正文繁体口径一致）
+//  - data-no-i18n 子树（切换器等）跳过；不含中文的属性不处理
+const ATTR_NAMES = ["placeholder", "aria-label", "title", "alt"] as const;
+type I18nAttr = (typeof ATTR_NAMES)[number];
+const attrOriginals = new WeakMap<Element, Map<I18nAttr, string>>();
+
+function attrAllowed(el: Element, attr: I18nAttr, value: string): boolean {
+  if (!/[\u4e00-\u9fff]/.test(value)) return false;
+  // 切换器自身（含「简体中文/繁體中文」选项文案）与显式豁免容器不翻译
+  let p: Element | null = el;
+  while (p) {
+    if (p.hasAttribute("data-no-i18n")) return false;
+    p = p.parentElement;
+  }
+  // 英文模式下 alt 是工具名/品牌名/文章标题，按「正文保留中文」不机翻
+  return true;
+}
+
+export function applyAttributes(root: ParentNode, locale: Locale): void {
+  if (locale === "zh-CN") return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, null);
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const el = n as Element;
+    for (const attr of ATTR_NAMES) {
+      const value = el.getAttribute(attr);
+      if (!value || !attrAllowed(el, attr, value)) continue;
+      let origMap = attrOriginals.get(el);
+      if (!origMap) {
+        origMap = new Map();
+        attrOriginals.set(el, origMap);
+      }
+      if (!origMap.has(attr)) origMap.set(attr, value);
+      const original = origMap.get(attr)!;
+      // 英文模式 alt 保留原文（正文），繁体模式全部转
+      const next = locale === "en" && attr === "alt"
+        ? original
+        : localizeText(original, locale);
+      if (el.getAttribute(attr) !== next) el.setAttribute(attr, next);
+    }
+  }
+}
+
+export function restoreAttributes(root: ParentNode): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, null);
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const el = n as Element;
+    const origMap = attrOriginals.get(el);
+    if (!origMap) continue;
+    for (const [attr, original] of origMap) {
+      if (el.getAttribute(attr) !== original) el.setAttribute(attr, original);
+    }
   }
 }
 
