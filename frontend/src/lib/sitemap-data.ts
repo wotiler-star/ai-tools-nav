@@ -4,6 +4,7 @@ import { SITE } from "@/config/site";
 import { AI_NEWS } from "@/lib/mockData";
 import { REVIEWS } from "@/lib/reviews";
 import { ORIGINAL_NEWS, loadOriginalNewsJson } from "@/lib/originalNews";
+import { TOOL_REAL_IDS } from "@/lib/toolRealIds";
 import type { AiArticle, AiColumn, AiTool, BaseResponsePage, Category } from "@/types";
 
 /**
@@ -218,7 +219,10 @@ async function build(): Promise<SitemapData> {
     // 这里只收录后端维护的 589 条工具；tools-full.json 里 4784 条对标站同批目录
     // 已在 tool/[id]/layout.tsx 标记 noindex，不写入 sitemap，避免抓取浪费。
     // lastmod 用真实 updateTime（缺失回退 today），避免每天伪刷新诱导 Google 无效重抓
-    const e = toEntry(base, `/tool/${t.id}`, t.updateTime ? String(t.updateTime).slice(0, 10) : today);
+    // 2026-12-19：canonical 规范 URL 用 19 位 id（与 ToolCard/NewsFeed 站内链接一致），
+    // 无映射的工具保持数字 id，避免同一工具两套 URL 被判重复内容。
+    const canonicalId = TOOL_REAL_IDS[String(t.id)] || t.id;
+    const e = toEntry(base, `/tool/${canonicalId}`, t.updateTime ? String(t.updateTime).slice(0, 10) : today);
     if (e) toolEntries.push(e);
   }
 

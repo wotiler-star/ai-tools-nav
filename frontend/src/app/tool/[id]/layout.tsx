@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { serverGet } from "@/lib/server-api";
 import { TOOL_NUM_IDS } from "@/lib/toolRealIds";
 import { SITE } from "@/config/site";
+import { TOOL_REAL_IDS } from "@/lib/toolRealIds";
 import { getEditorial } from "@/lib/toolEditorial";
 import fs from "fs";
 import path from "path";
@@ -58,7 +59,11 @@ export async function generateMetadata({
   const desc = rawDesc.includes(tool.name)
     ? `${rawDesc}，功能、特点与使用方式，尽在 ${SITE.name}。`
     : `${tool.name}——${rawDesc} 功能、特点与使用方式，尽在 ${SITE.name}。`;
-  const slug = params.id; // 对外 URL 保持目标站 19 位 id（可对照），数字 id 也原样保留
+  // 2026-12-19：同一工具存在 /tool/{数字id}（sitemap 收录）与 /tool/{19位id}（站内链接）
+  // 两个可访问 URL，内容完全相同且各自 canonical 自指 → Google 判重复内容、权重分散。
+  // 统一以 19 位 id 为规范 URL（站内链接已大量使用），数字 id 页 canonical 指向对应 19 位。
+  const canonicalId = /^\d{19}$/.test(params.id) ? params.id : (TOOL_REAL_IDS[params.id] || params.id);
+  const slug = params.id; // OG url 仍用实际访问 URL
   // 有本站原创解读时，用解读摘要做 description：信息量更大，也更适合被搜索摘要引用
   const editorial = getEditorial(resolveId(params.id));
   const finalDesc = editorial ? `${tool.name}：${editorial.summary}`.slice(0, 160) : desc;
@@ -67,7 +72,7 @@ export async function generateMetadata({
     title: editorial ? `${tool.name}怎么用？功能、成本与替代方案` : `${tool.name} - AI工具功能、特点与使用指南`,
     description: finalDesc,
     keywords: [tool.name, ...(tool.tags || []), "AI工具", SITE.name],
-    alternates: { canonical: `/tool/${slug}` },
+    alternates: { canonical: `/tool/${canonicalId}` },
     // 2026-12-06：对标站同批克隆来的目录页先移出索引，避免「复制内容/低价值内容」；
     // 页面仍可正常访问与站内跳转，等补上本站原创简介后把 cloned 标记去掉即可恢复。
     // 2026-12-07：已补本站原创解读的页面即使来自克隆目录也恢复收录。
