@@ -46,18 +46,25 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const tool = await getToolSEO(params.id);
   if (!tool || !tool.name) {
+    // 2026-12-19：不存在的工具页不再输出可索引的 200 通用页；配合 page 的 notFound()
     return {
-      title: "AI 工具详情",
-      description: `在 ${SITE.name} 浏览与发现优质 AI 工具、功能特点与使用方式。`
+      title: "工具不存在",
+      description: `该工具不存在或已下线——${SITE.name}。`,
+      robots: { index: false, follow: true }
     };
   }
-  const desc = `${tool.name}——${tool.description || ""} 功能、特点与使用方式，尽在 ${SITE.name}。`;
+  const rawDesc = (tool.description || "").trim().replace(/[。.\s]+$/, "");
+  // 简介已自带工具名时不重复「名称——名称是…」
+  const desc = rawDesc.includes(tool.name)
+    ? `${rawDesc}，功能、特点与使用方式，尽在 ${SITE.name}。`
+    : `${tool.name}——${rawDesc} 功能、特点与使用方式，尽在 ${SITE.name}。`;
   const slug = params.id; // 对外 URL 保持目标站 19 位 id（可对照），数字 id 也原样保留
   // 有本站原创解读时，用解读摘要做 description：信息量更大，也更适合被搜索摘要引用
   const editorial = getEditorial(resolveId(params.id));
   const finalDesc = editorial ? `${tool.name}：${editorial.summary}`.slice(0, 160) : desc;
   return {
-    title: editorial ? `${tool.name}怎么用？功能、成本与替代方案` : tool.name,
+    // 标题含「功能/使用指南」提升 SERP 点击（此前仅「名称｜toolly」过素）
+    title: editorial ? `${tool.name}怎么用？功能、成本与替代方案` : `${tool.name} - AI工具功能、特点与使用指南`,
     description: finalDesc,
     keywords: [tool.name, ...(tool.tags || []), "AI工具", SITE.name],
     alternates: { canonical: `/tool/${slug}` },

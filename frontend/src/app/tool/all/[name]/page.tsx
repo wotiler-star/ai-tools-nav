@@ -53,7 +53,9 @@ export async function generateMetadata({ params }: { params: { name: string } })
   return {
     title: `${raw}相关工具全站搜索 - AI工具`,
     description: `在 toolly 搜索「${decodeName(raw)}」相关的全部 AI 工具，收录全球 AI 工具网站应用。`,
-    alternates: { canonical: `/tool/all/${raw}` }
+    alternates: { canonical: `/tool/all/${raw}` },
+    // 2026-12-19：站内搜索结果聚合页不参与索引（空结果/任意关键词会无限产生软 404 薄页）
+    robots: { index: false, follow: true }
   };
 }
 

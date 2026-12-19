@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { serverGet } from "@/lib/server-api";
 import LibraryDetailView from "./LibraryDetailView";
 import type { AiColumn, AiArticle } from "@/types";
@@ -29,6 +30,9 @@ export default async function LibraryDetailPage({ params }: { params: { id: stri
       current: 1, pageSize: 20
     })
   ]);
+
+  // 2026-12-19：专栏不存在真 404（此前 200 空页）
+  if (!col || !col.title) notFound();
 
   const allSiblings = siblings?.records ?? [];
   const catId = col?.categoryId;

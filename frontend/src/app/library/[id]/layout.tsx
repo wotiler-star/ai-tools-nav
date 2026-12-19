@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { serverGet } from "@/lib/server-api";
 import { SITE } from "@/config/site";
 
@@ -14,12 +15,8 @@ export async function generateMetadata({
   params: { id: string };
 }): Promise<Metadata> {
   const col = await serverGet<ColSEO>(`/ai_column/get/${params.id}`);
-  if (!col || !col.title) {
-    return {
-      title: `AI 知识库专栏｜${SITE.name}`,
-      description: `AI 知识库专栏与文章——${SITE.name}。`
-    };
-  }
+  // 2026-12-19：专栏不存在真 404
+  if (!col || !col.title) notFound();
   return {
     title: `${col.title}｜${SITE.name}`,
     description: `${col.title}——${col.description || ""} 精选 AI 知识库文章与实战教程，尽在 ${SITE.name}。`,

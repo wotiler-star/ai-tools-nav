@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { serverGet } from "@/lib/server-api";
 import { SITE } from "@/config/site";
 import { EssayClient } from "@/app/essay/[id]/EssayClient";
@@ -20,12 +21,8 @@ export async function generateMetadata({
   params: { id: string };
 }): Promise<Metadata> {
   const post = await serverGet<PostLite>(`/ai_post/get`, { id: params.id });
-  if (!post || !post.title) {
-    return {
-      title: { absolute: `社区帖子｜${SITE.name}` },
-      description: `AI 社区优质帖子分享，涵盖 AI 编程、工具与实战经验——${SITE.name}。`
-    };
-  }
+  // 2026-12-19：帖子不存在真 404（此前 200 通用页）
+  if (!post || !post.title) notFound();
   const summary = post.content
     ? post.content.replace(/\s+/g, " ").slice(0, 90)
     : "（暂无简介）";
@@ -46,6 +43,7 @@ export async function generateMetadata({
 
 export default async function Page({ params }: { params: { id: string } }) {
   const post = await serverGet<PostLite>(`/ai_post/get`, { id: params.id });
+  if (!post || !post.title) notFound();
   const jsonLd =
     post && post.title
       ? {

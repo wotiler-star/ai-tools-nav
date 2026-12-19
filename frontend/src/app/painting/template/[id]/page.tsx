@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PAINTING_CASES, type PaintingCase } from "@/lib/paintingCases";
 import { SITE } from "@/config/site";
@@ -42,7 +43,8 @@ export const dynamicParams = true;
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const item = findCase(params.id);
-  if (!item) return { title: { absolute: `模板未找到｜${SITE.name}` } };
+  // 2026-12-19：不存在的模板真 404
+  if (!item) notFound();
   const desc = `${item.title}——${item.tags.map((t) => "#" + t).join(" ")}，适用 ${item.models.join(" / ") || "通用大模型"}。${item.description}`;
   return {
     title: { absolute: `${item.title} - AI绘图提示词模板｜${SITE.name}` },
@@ -62,14 +64,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
 export default function Page({ params }: { params: { id: string } }) {
   const item = findCase(params.id);
-  if (!item) {
-    return (
-      <div className="container-1200 py-8" style={{ textAlign: "center", color: "#9ca3af", padding: 80 }}>
-        模板不存在或已下线
-        <div style={{ marginTop: 16 }}><Link href="/painting" style={{ color: BRAND }}>返回绘图提示词列表</Link></div>
-      </div>
-    );
-  }
+  if (!item) notFound();
   const detail = getDetail(item.id);
   const related = relatedCases(item);
 

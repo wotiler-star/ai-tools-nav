@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { SITE } from "@/config/site";
 import { ESSAY_ARTICLES, type EssayArticle } from "@/lib/essayArticles";
 import EssayArticleDetail, { type PostDetail } from "./EssayArticleDetail";
@@ -43,12 +44,8 @@ export async function generateMetadata({
   params: { id: string };
 }): Promise<Metadata> {
   const article = findArticle(params.id);
-  if (!article) {
-    return {
-      title: `文章未找到｜${SITE.name}`,
-      description: `该 AI 文章不存在或已下线——${SITE.name}。`
-    };
-  }
+  // 2026-12-19：不存在的文章真 404（此前 200 + index,follow 软 404）
+  if (!article) notFound();
   const summary = article.description.replace(/\s+/g, " ").slice(0, 120);
   return {
     title: `${article.title}｜${SITE.name}`,
@@ -66,16 +63,7 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: { id: string } }) {
   const article = findArticle(params.id);
 
-  if (!article) {
-    return (
-      <div style={{ maxWidth: 820, margin: "0 auto", padding: 60, textAlign: "center", color: "#9ca3af" }}>
-        文章不存在或已下线
-        <div style={{ marginTop: 16 }}>
-          <a href="/essay" style={{ color: "#3874F7" }}>返回文章列表</a>
-        </div>
-      </div>
-    );
-  }
+  if (!article) notFound();
 
   const jsonLd = {
     "@context": "https://schema.org",

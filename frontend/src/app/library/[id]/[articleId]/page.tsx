@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { serverGet } from "@/lib/server-api";
 import { SITE } from "@/config/site";
 import { ArticleClient } from "./ArticleClient";
@@ -17,12 +18,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const art = await serverGet<ArtLite>(`/ai_column/article/get/${params.articleId}`);
   const colId = art?.columnId ?? params.id;
-  if (!art || !art.title) {
-    return {
-      title: `知识库文章｜${SITE.name}`,
-      description: `AI 知识库优质文章，系统整理工具用法与实战教程——${SITE.name}。`
-    };
-  }
+  // 2026-12-19：文章不存在真 404
+  if (!art || !art.title) notFound();
   const summary = art.content
     ? art.content.replace(/\s+/g, " ").slice(0, 90)
     : "（暂无简介）";
@@ -46,7 +43,8 @@ export default async function Page({
   params: { id: string; articleId: string };
 }) {
   const art = await serverGet<ArtLite>(`/ai_column/article/get/${params.articleId}`);
-  const colId = art?.columnId ?? params.id;
+  if (!art || !art.title) notFound();
+  const colId = art.columnId ?? params.id;
   const jsonLd =
     art && art.title
       ? {

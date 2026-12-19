@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { serverGet } from "@/lib/server-api";
 import ToolDetailView from "./ToolDetailView";
 import { TOOL_NUM_IDS } from "@/lib/toolRealIds";
@@ -37,5 +38,8 @@ export default async function ToolDetailPage({ params }: { params: { id: string 
     ? await serverGet<ToolDetail>("/ai_tool/get", { id: numId })
     : null;
   if (!tool && isRealId) tool = fromFullCatalog(routeId);
-  return <ToolDetailView initialTool={tool ?? null} />;
+  // 2026-12-19：工具不存在时必须真 404（此前返回 200 空壳 + index,follow，
+  // 被 Google 当有效页索引，GSC 展示高、点击 0 的主因）。
+  if (!tool) notFound();
+  return <ToolDetailView initialTool={tool} />;
 }
